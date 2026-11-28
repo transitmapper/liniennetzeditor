@@ -1,27 +1,22 @@
 // @ts-nocheck
-/* Aus der Einzeldatei übernommene Berechnungs- und Zeichenlogik. Ergänzt um Mehrsprachigkeit (i18n). */
-import {tr,t} from "../i18n.js";
+/* Aus der Einzeldatei übernommene Berechnungs- und Zeichenlogik (unverändert). */
 
 const G=32, RAD=18, KEY="liniennetz-v2";
 const DIRS={N:[0,-1],NE:[1,-1],E:[1,0],SE:[1,1],S:[0,1],SW:[-1,1],W:[-1,0],NW:[-1,-1]};
 const TN={stop:"Station normal",end:"Endstation",h1:"Überschrift 1",h2:"Überschrift 2",sub:"Untertitel",text:"Normaler Text und Legende",en:"Übersetzung der Legendenüberschriften",water:"Gewässerbeschriftung",area:"Gebietsbeschriftung (Ländernamen)",badge:"Text im Linienbadge",leg:"Legendentext",arrow:"Pfeilspitzenbeschriftung"};
 const T=(size,b=0,color="#111111")=>({font:"Segoe UI",size,color,b,i:0,u:0});
-const defDesign=lang=>({cats:[{id:"c1",name:tr("Häufig bedient",lang),w:8,dash:""},{id:"c2",name:tr("Selten bedient",lang),w:5,dash:"dash"}],tpl:{stop:T(14),end:T(14,1),h1:T(30,1),h2:T(22,1),sub:T(16,0,"#555555"),text:T(13),en:{...T(15,0,"#777777"),i:1},water:{...T(14,0,"#4a86b8"),i:1},area:{...T(15,1,"#8a8a8a")},badge:T(10,1),leg:T(13),arrow:T(14)},ostyles:[{id:"o1",name:tr("Fluss",lang),color:"#7ab8e8",w:6,dash:"",smooth:0,area:0},{id:"o2",name:tr("Ländergrenze",lang),color:"#9a9a9a",w:3,dash:"dash",smooth:0,area:0},{id:"o3",name:tr("Bahnstrecke (nicht bedient)",lang),color:"#6b6b6b",w:5,dash:"",smooth:0,area:0}]});
+const defDesign=()=>({cats:[{id:"c1",name:"Häufig bedient",w:8,dash:""},{id:"c2",name:"Selten bedient",w:5,dash:"dash"}],tpl:{stop:T(14),end:T(14,1),h1:T(30,1),h2:T(22,1),sub:T(16,0,"#555555"),text:T(13),en:{...T(15,0,"#777777"),i:1},water:{...T(14,0,"#4a86b8"),i:1},area:{...T(15,1,"#8a8a8a")},badge:T(10,1),leg:T(13),arrow:T(14)},ostyles:[{id:"o1",name:"Fluss",color:"#7ab8e8",w:6,dash:"",smooth:0,area:0},{id:"o2",name:"Ländergrenze",color:"#9a9a9a",w:3,dash:"dash",smooth:0,area:0},{id:"o3",name:"Bahnstrecke (nicht bedient)",color:"#6b6b6b",w:5,dash:"",smooth:0,area:0}]});
 const DT=defDesign().tpl;
-const empty=(d,lang)=>({lang:lang||"de",design:d||defDesign(lang),lanes:"straight",lineOutline:1,nameBg:0,title:{on:1,text:tr("Liniennetz",lang),sub:tr("Regionalverkehr",lang),x:1,y:1},legend:{on:1,x:44,y:2},stops:[],lines:[]});
+const empty=d=>({design:d||defDesign(),lanes:"straight",lineOutline:1,nameBg:0,title:{on:1,text:"Liniennetz",sub:"Regionalverkehr",x:1,y:1},legend:{on:1,x:44,y:2},stops:[],lines:[]});
 function load(){try{const s=JSON.parse(localStorage[KEY]);return s&&s.design?s:empty()}catch(e){return empty()}}
 let S=empty(), sel=null, drag=null, zoom=1, uid=Date.now()%100000, info={}, open={plan:1,design:1,draw:1,check:1};
 let cur=null, ustack=[], rstack=[], lastCh=0, sq="", dirty=false, fh=null;
 const $=q=>document.querySelector(q), id=()=>"i"+(uid++);
 const stop=i=>S.stops.find(s=>s.id===i), line=i=>S.lines.find(l=>l.id===i);
-/* Plansprache (S.lang): bestimmt Legendentexte und Standardnamen im Plan. Alte Projekte ohne S.lang gelten als Deutsch. */
-const PL=()=>S.lang||"de";
-const TR0={de:{legend:"Key",list:"List of lines",notes:"Notes"},en:{legend:"Legende",list:"Linienübersicht",notes:"Anmerkungen"}};
-const TP=k=>S.design.tpl[k]||DT[k], TR=()=>({...TR0[PL()],...(S.design.tr||{})});
+const TP=k=>S.design.tpl[k]||DT[k], TR=()=>({legend:"Key",list:"List of lines",notes:"Notes",...(S.design.tr||{})});
 const CW=()=>S.cols||56, CH=()=>S.rows||36;
 const SP=()=>({size:"m",tc:"#9a9a9a",bw:3,color:"#222222",fill:"#ffffff",cw:2,cc:"#222222",...(S.design.stop||{})});
-const LT0={legend:"Legende",list:"Linienübersicht",notes:"Anmerkungen",plain:"Haltestelle von allen Linien bedient",part:"Haltestelle nur von den markierten Linien bedient",dirAll:"Haltestelle von allen Linien nur in Pfeilrichtung bedient",dirSome:"Haltestelle von den markierten Linien nur in Pfeilrichtung bedient",temp:"Zeitweise Bedienung",zig:"Kopplung (Züge fahren zusammen, Flügelung)"};
-const LT=k=>{const o=S.design.legtxt;return o&&o[k]!=null?o[k]:tr(LT0[k],PL())};
+const LT=k=>({legend:"Legende",list:"Linienübersicht",notes:"Anmerkungen",plain:"Haltestelle von allen Linien bedient",part:"Haltestelle nur von den markierten Linien bedient",dirAll:"Haltestelle von allen Linien nur in Pfeilrichtung bedient",dirSome:"Haltestelle von den markierten Linien nur in Pfeilrichtung bedient",temp:"Zeitweise Bedienung",zig:"Kopplung (Züge fahren zusammen, Flügelung)",...(S.design.legtxt||{})})[k];
 const nodes=s=>[{id:s.id,sid:s.id,x:s.x,y:s.y,wp:s.wp},...(s.alt||[]).map((a,i)=>({id:s.id+"#"+(i+1),sid:s.id,x:a.x,y:a.y}))];
 const posOf=n=>{const [sid,k]=n.split("#"),s=stop(sid);return s&&(k?(s.alt||[])[k-1]:s)};
 const PAL=["#8e1b1b","#d62828","#e53935","#e8590c","#f08a00","#f2a900","#f2c300","#c0ca33","#7cb518","#2a9d4a","#1b7a3a","#00a676","#00a6a6","#00bcd4","#3fa7e0","#1d6fb8","#0b3d91","#3949ab","#7b3fb3","#9c27b0","#c2185b","#e0457b","#f48fb1","#a1887f","#8c5a2b","#5d4037","#4a5d6b","#9e9e9e","#616161","#1a1a1a"];
@@ -42,13 +37,13 @@ const fi=n=>`<svg class="fi" viewBox="0 0 20 20" width="16" height="16" fill="no
 const inflate=()=>document.querySelectorAll("i[data-fi]").forEach(i=>i.outerHTML=fi(i.dataset.fi));
 const sortLines=a=>{ // alphabetisch, optional zuerst nach Wichtigkeit (Strichstärke der Kategorie)
   const imp=l=>Math.max(...l.sections.map((_,i)=>catOf(l,i).w)), byImp=S.sortImp&&new Set(S.design.cats.map(c=>c.w)).size>1;
-  return [...a].sort((x,y)=>(byImp?imp(y)-imp(x):0)||x.name.localeCompare(y.name,PL(),{numeric:true}));
+  return [...a].sort((x,y)=>(byImp?imp(y)-imp(x):0)||x.name.localeCompare(y.name,"de",{numeric:true}));
 };
 let pan=null, spaceDown=false, hl=null, sql="", BGU="", moved=false, FN={}, tool=null, selX=null, drag2=null, selMode=false, msel=null, rb=null, gd=null;
 const ff=f=>esc(f)+", Arial, sans-serif";
 const snap=()=>JSON.stringify(S,(k,v)=>k==="url"?undefined:v);
-const OSt=()=>S.design.ostyles||(S.design.ostyles=defDesign(PL()).ostyles), obj=i=>(S.objs||[]).find(o=>o.id===i);
-const fnMap=()=>{const m={};S.stops.filter(s=>s.fn&&s.fn.trim()).sort((a,b)=>a.name.localeCompare(b.name,PL())).forEach((s,i)=>m[s.id]=i+1);return m};
+const OSt=()=>S.design.ostyles||(S.design.ostyles=defDesign().ostyles), obj=i=>(S.objs||[]).find(o=>o.id===i);
+const fnMap=()=>{const m={};S.stops.filter(s=>s.fn&&s.fn.trim()).sort((a,b)=>a.name.localeCompare(b.name,"de")).forEach((s,i)=>m[s.id]=i+1);return m};
 const axisOf=u=>((Math.round(Math.atan2(u.y,u.x)/(Math.PI/4))%4)+4)%4;
 let LB={hits:{},lanes:{}}, popPos={x:200,y:200}, NB=[], _cx=null;
 const tw=(t,tp)=>{try{if(!_cx&&typeof document!=="undefined")_cx=document.createElement("canvas").getContext("2d");if(_cx){_cx.font=`${tp.i?"italic ":""}${tp.b?700:400} ${tp.size}px ${tp.font}, Arial, sans-serif`;return _cx.measureText(t).width}}catch(e){}return String(t).length*tp.size*.56}; // Textbreite (Canvas, sonst Schätzung)
@@ -285,8 +280,10 @@ function stopSvg(n,ui,ends,lab){
     } else { // alle Linien parallel: Pille
       const t=q.pts.map(p=>(p.x-c.x)*a.x+(p.y-c.y)*a.y);
       pos=q.ls.map(x=>({x,t:(x.x-c.x)*a.x+(x.y-c.y)*a.y})).sort((u,v)=>u.t-v.t);
-      pos.forEach((e,i)=>{if(i&&e.t<pos[i-1].t+gl)e.t=pos[i-1].t+gl});
-      const all=t.concat(pos.map(e=>e.t)), t0=Math.min(...all), t1=Math.max(...all);
+      /* Die Pillenlänge ergibt sich allein aus den tatsächlichen Spurpositionen (q.pts).
+         Früher wurden die Linienpositionen auf Mindestabstand auseinandergeschoben und in die Länge einbezogen;
+         dadurch wurde die Pille an Endhaltestellen mit Linien aus zwei Richtungen zu breit. */
+      const t0=Math.min(...t), t1=Math.max(...t);
       half=(t1-t0)/2; mid={x:c.x+a.x*(t0+t1)/2,y:c.y+a.y*(t0+t1)/2};
     }
   }
@@ -341,7 +338,7 @@ function stopSvg(n,ui,ends,lab){
 function routeTxt(l){
   if(l.route) return l.route;
   const nm=id=>((stop(id)||{}).name||"").replace(/\n/g," ");
-  return l.sections.filter(c=>c.length>1).map((c,i)=>{const v=c.slice(1,-1).filter(x=>(l.via||{})[x]).map(nm),rg=i===0&&l.closed;return [nm(c[0]),...v,...(rg?[]:[nm(c[c.length-1])])].join(" – ")+(rg?" "+tr("(Ringlinie)",PL()):"")}).join("; ");
+  return l.sections.filter(c=>c.length>1).map((c,i)=>{const v=c.slice(1,-1).filter(x=>(l.via||{})[x]).map(nm),rg=i===0&&l.closed;return [nm(c[0]),...v,...(rg?[]:[nm(c[c.length-1])])].join(" – ")+(rg?" (Ringlinie)":"")}).join("; ");
 }
 const dashOf=d=>d==="dash"?"14 9":d==="dot"?"1 10":"";
 /* Rundungen an den Knicken wie bei den Linien */
@@ -481,9 +478,9 @@ function svgMarkup(ui){
   const z=ui?zoom:1;
   return `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${W} ${H}" width="${W*z}" height="${H*z}"><rect width="${W}" height="${H}" fill="#fff"/>${out}</svg>`;
 }
-function demo(lang){
+function demo(){
   const P=[["Nordhausen",6,4],["Sondershausen",12,8],["Erfurt",20,12],["Weimar",26,12],["Jena",32,8],["Gera",40,8],["Gotha",12,16],["Eisenach",6,20],["Arnstadt",20,18],["Ilmenau",26,18]];
-  const st=P.map(p=>({id:id(),name:p[0],x:p[1],y:p[2],label:"N"})), i=n=>st.find(s=>s.name===n).id, d=empty(null,lang);
+  const st=P.map(p=>({id:id(),name:p[0],x:p[1],y:p[2],label:"N"})), i=n=>st.find(s=>s.name===n).id, d=empty();
   d.stops=st;
   d.lines=[
     {id:id(),name:"RE 1",color:"#d62828",shape:"pill",closed:false,cats:["c1","c2"],dir:{[i("Gera")]:1},sections:[["Nordhausen","Sondershausen","Erfurt","Weimar","Jena"].map(i),["Jena","Gera"].map(i)]},
@@ -620,6 +617,5 @@ function objOrder(){const bk=b=>(b.back||(S.areasBack&&(OSt().find(x=>x.id===b.s
 function imgSvg(ui,front){return (S.imgs||[]).filter(i=>i.src&&!!i.front===!!front).map(i=>`<image href="${i.src}" xlink:href="${i.src}" x="${i.x*G}" y="${i.y*G}" width="${i.w*G}" height="${i.h*G}" preserveAspectRatio="none" opacity="${(i.op==null?100:i.op)/100}"/>`).join("")}
 function imgHandles(ui){if(!ui||!selX||selX.t!=="i")return"";const i=(S.imgs||[]).find(q=>q.id===selX.id);if(!i)return"";
   return `<rect x="${i.x*G}" y="${i.y*G}" width="${i.w*G}" height="${i.h*G}" fill="none" stroke="#0f6cbd" stroke-dasharray="6 4" stroke-width="2" pointer-events="none"/><circle data-h="i:${i.id}:0" cx="${i.x*G}" cy="${i.y*G}" r="7" fill="#0f6cbd" style="cursor:move"/><circle data-h="i:${i.id}:1" cx="${(i.x+i.w)*G}" cy="${(i.y+i.h)*G}" r="7" fill="#fff" stroke="#0f6cbd" stroke-width="2.5" style="cursor:nwse-resize"/>`}
-/* Vorlagennamen folgen der UI-Sprache, selbst angelegte Namen bleiben unverändert */
-const TNs=()=>({...Object.fromEntries(Object.entries(TN).map(([k,v])=>[k,t(v)])),...(S.design.tplNames||{})});
+const TNs=()=>({...TN,...(S.design.tplNames||{})});
 export{TNs};
