@@ -1,5 +1,5 @@
 import {create} from "zustand";
-import {empty,demo,setS} from "./core/engine.js";
+import {empty,demo,setS,migrate} from "./core/engine.js";
 import {getLang,setLang as setUiLang,appPath,t} from "./i18n.js";
 const clone=o=>JSON.parse(JSON.stringify(o));
 export const useStore=create((set,get)=>({
@@ -8,7 +8,7 @@ export const useStore=create((set,get)=>({
   edit(fn,push=true){const S=clone(get().S);setS(S);fn(S);set(s=>({S,dirty:true,past:push?[...s.past.slice(-99),s.S]:s.past,future:push?[]:s.future}))},
   undo(){const {past,S,future}=get();if(past.length)set({S:past[past.length-1],past:past.slice(0,-1),future:[S,...future],dirty:true})},
   redo(){const {past,S,future}=get();if(future.length)set({S:future[0],future:future.slice(1),past:[...past,S],dirty:true})},
-  load(S){set({S,past:[],future:[],sel:null,selX:null,tool:null,pop:null,msel:null,rb:null,line:null,dirty:false,fh:null})},
+  load(S){set({S:migrate(S),past:[],future:[],sel:null,selX:null,tool:null,pop:null,msel:null,rb:null,line:null,dirty:false,fh:null})},
   fresh(){get().load(empty(null,get().lang))},
   /* UI-Sprache wechseln, ohne Reload: das Projekt bleibt im Speicher, die URL folgt der Sprache */
   setLang(l){

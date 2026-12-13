@@ -86,7 +86,7 @@ export default {
   "Halt / zeitweise / Durchfahrt":"Stop / temporary / pass-through","Richtungshalt":"Direction-only stop",
   "Zwischenhalt in Linienübersicht":"Intermediate stop in line overview",
   "Badge an Endhaltestelle umrandet (Linienfarbe, weiß gefüllt)":"Badge at terminal stop outlined (line colour, white fill)",
-  "Standort":"Location",
+  "Standort":"Location","Standort dieses Halts":"Location of this call",
   "● Halt · ◐ zeitweise · ○ Durchfahrt · → ← Richtungshalt · ⚑ Zwischenhalt der Übersicht · Halte per Ziehen umsortieren. Ebene: Wo sich Linien überlagern, liegt die Linie mit der höheren Zahl oben (bei gleicher Zahl die weiter unten in der Liste).":"● stop · ◐ temporary · ○ pass-through · → ← direction-only stop · ⚑ intermediate stop of the overview · drag stops to reorder. Layer: where lines overlap, the line with the higher number is on top (with equal numbers, the one further down the list).",
 
   /* Prüfung */

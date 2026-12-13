@@ -1,12 +1,12 @@
 import React from "react";
 import {Dialog,DialogSurface,DialogBody,DialogTitle,DialogContent,DialogActions,Button,Input,Select,Accordion,AccordionItem,AccordionHeader,AccordionPanel,Label} from "@fluentui/react-components";
-import {useStore} from "./store.js";import {R,Tx,Sl,Ck} from "./ui.jsx";import {newId,PAL,ink} from "./core/engine.js";
+import {useStore} from "./store.js";import {R,Tx,Sl,Ck} from "./ui.jsx";import {newId,PAL,ink,sidOf,locOf,entryId} from "./core/engine.js";
 import {overlaps} from "./tools.js";
 import {Shell} from "./ui.jsx";
 import {t,tr,locale} from "./i18n.js";
 const mini={size:"small",appearance:"subtle",style:{minWidth:24,padding:"0 4px"}};
 function Chip({l,si,k,sid}){
-  const {S,edit}=useStore(),s=S.stops.find(x=>x.id===sid); if(!s)return null;
+  const {S,edit}=useStore(),base=sidOf(sid),at=locOf(sid),s=S.stops.find(x=>x.id===base); if(!s)return null;
   const ed=fn=>edit(D=>fn(D.lines.find(x=>x.id===l.id)));
   const pass=(l.pass||{})[sid],temp=(l.temp||{})[sid],dv=(l.dir||{})[sid];
   return <span draggable onDragStart={e=>e.dataTransfer.setData("t",JSON.stringify({l:l.id,si,k}))} onDragOver={e=>e.preventDefault()}
@@ -15,8 +15,12 @@ function Chip({l,si,k,sid}){
     {pass?<s>{s.name}</s>:s.name}
     {!s.wp&&<><Button {...mini} title={t("Halt / zeitweise / Durchfahrt")} onClick={()=>ed(L=>{const m=L.pass=L.pass||{},q=L.temp=L.temp||{};if(m[sid])delete m[sid];else if(q[sid]){delete q[sid];m[sid]=1}else q[sid]=1})}>{pass?"○":temp?"◐":"●"}</Button>
       <Button {...mini} title={t("Richtungshalt")} onClick={()=>ed(L=>{const d=L.dir=L.dir||{};if(!d[sid])d[sid]=1;else if(d[sid]===1)d[sid]=-1;else delete d[sid]})}>{dv===1?"→":dv===-1?"←":"·"}</Button>
-      <Button {...mini} title={t("Zwischenhalt in Linienübersicht")} onClick={()=>ed(L=>{const m=L.via=L.via||{};if(m[sid])delete m[sid];else m[sid]=1})}>{(l.via||{})[sid]?"⚑":"⚐"}</Button><Button {...mini} title={t("Badge an Endhaltestelle umrandet (Linienfarbe, weiß gefüllt)")} onClick={()=>ed(L=>{const m=L.bo=L.bo||{};if(m[sid])delete m[sid];else m[sid]=1})}>{(l.bo||{})[sid]?"▣":"▢"}</Button>
-      {(s.alt||[]).length>0&&<Button {...mini} title={t("Standort")} onClick={()=>ed(L=>{const m=L.loc=L.loc||{};let q=(m[sid]||0)+1;if(q>s.alt.length)q=0;m[sid]=q})}>#{((l.loc||{})[sid]||0)+1}</Button>}</>}
+      <Button {...mini} title={t("Zwischenhalt in Linienübersicht")} onClick={()=>ed(L=>{const m=L.via=L.via||{};if(m[base])delete m[base];else m[base]=1})}>{(l.via||{})[base]?"⚑":"⚐"}</Button><Button {...mini} title={t("Badge an Endhaltestelle umrandet (Linienfarbe, weiß gefüllt)")} onClick={()=>ed(L=>{const m=L.bo=L.bo||{};if(m[base])delete m[base];else m[base]=1})}>{(l.bo||{})[base]?"▣":"▢"}</Button>
+      {(s.alt||[]).length>0&&<Button {...mini} title={t("Standort dieses Halts")} onClick={()=>ed(L=>{
+        const nw=entryId(base,(at+1)%(s.alt.length+1)),used=e=>L.sections.some(c=>c.includes(e)),fresh=!used(nw);
+        L.sections[si][k]=nw;
+        /* Wird der alte Standort nirgends mehr angefahren, wandern seine Eigenschaften mit */
+        if(!used(sid))["dir","pass","temp"].forEach(a=>{const o=L[a];if(!o||!(sid in o))return;if(fresh)o[nw]=o[sid];delete o[sid]})})}>#{at+1}</Button>}</>}
     <Button {...mini} onClick={()=>ed(L=>{L.sections[si].splice(k,1)})}>×</Button></span>;
 }
 export function LinesDialog(){
@@ -37,11 +41,11 @@ export function LinesDialog(){
     <p style={{opacity:.7,fontSize:12}}>{t("● Halt · ◐ zeitweise · ○ Durchfahrt · → ← Richtungshalt · ⚑ Zwischenhalt der Übersicht · Halte per Ziehen umsortieren. Ebene: Wo sich Linien überlagern, liegt die Linie mit der höheren Zahl oben (bei gleicher Zahl die weiter unten in der Liste).")}</p></Shell>;
 }
 export function CheckDialog(){
-  const {S,dlg}=useStore(),used=new Set(S.lines.flatMap(l=>l.sections.flat())),W=[],pm={};
+  const {S,dlg}=useStore(),used=new Set(S.lines.flatMap(l=>l.sections.flat().map(sidOf))),W=[],pm={};
   S.stops.forEach(s=>{if(s.wp)return;if(!used.has(s.id))W.push([s.id,t("{name}: keiner Linie zugeordnet",{name:s.name})]);else if(s.x==null)W.push([s.id,t("{name}: nicht platziert",{name:s.name})]);
     if((s.alt||[]).some(a=>a.x==null))W.push([s.id,t("{name}: ein Standort ist nicht gesetzt",{name:s.name})]);if(s.x!=null)(pm[s.x+","+s.y]=pm[s.x+","+s.y]||[]).push(s)});
   Object.values(pm).filter(a=>a.length>1).forEach(a=>W.push([a[0].id,t("{names}: gleiche Position",{names:a.map(s=>s.name).join(" "+t("und")+" ")})]));
-  S.lines.forEach(l=>{if(l.sections.every(c=>c.filter(i=>{const q=S.stops.find(x=>x.id===i);return q&&q.x!=null}).length<2))W.push([null,t("{name}: weniger als 2 platzierte Halte",{name:l.name})])});
+  S.lines.forEach(l=>{if(l.sections.every(c=>c.filter(i=>{const q=S.stops.find(x=>x.id===sidOf(i)),p=q&&(locOf(i)?(q.alt||[])[locOf(i)-1]:q);return p&&p.x!=null}).length<2))W.push([null,t("{name}: weniger als 2 platzierte Halte",{name:l.name})])});
   const all=dlg==="check"?[...W,...overlaps(S)]:[];
   return <Shell open={dlg==="check"} title={t("Prüfung ({n})",{n:all.length})}>{all.length?all.map((w,i)=><div key={i}><Button appearance="subtle" onClick={()=>{if(w[0])useStore.setState({sel:w[0],tab:"net",dlg:null})}}>{w[1]}</Button></div>):t("Keine Auffälligkeiten.")}</Shell>;
 }

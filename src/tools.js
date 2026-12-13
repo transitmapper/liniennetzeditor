@@ -1,4 +1,4 @@
-import {DIRS,newId,PAL} from "./core/engine.js";
+import {DIRS,newId,PAL,sidOf,locOf,entryId,migrate} from "./core/engine.js";
 import {t,tr} from "./i18n.js";
 export const dl=(n,mime,d)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d],{type:mime}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 const wOf=(S,s)=>s.name.length*S.design.tpl.stop.size*.58/32+.3;
@@ -9,7 +9,7 @@ export function overlaps(S){const st=placed(S),bx=st.map(s=>box(S,s,s.label||"E"
   st.forEach((s,i)=>st.forEach((u,j)=>{if(j>i&&hit(bx[i],bx[j]))r.push([s.id,t("{a} und {b}: Beschriftungen überlappen",{a:s.name,b:u.name})]);if(i!==j&&hit(bx[i],pt(u)))r.push([s.id,t("{a}: Beschriftung liegt auf {b}",{a:s.name,b:u.name})])}));return r}
 export function autoLabels(S){
   const st=placed(S),nb={},get=i=>S.stops.find(s=>s.id===i),done=[];
-  S.lines.forEach(l=>l.sections.forEach(c=>c.forEach((id,k)=>[c[k-1],c[k+1]].forEach(o=>{const a=get(id),b=o&&get(o);if(a&&b&&b.x!=null&&a.x!=null)(nb[id]=nb[id]||[]).push([Math.sign(b.x-a.x),Math.sign(b.y-a.y)])}))));
+  S.lines.forEach(l=>l.sections.forEach(c=>c.map(sidOf).forEach((id,k,q)=>[q[k-1],q[k+1]].forEach(o=>{const a=get(id),b=o&&get(o);if(a&&b&&a!==b&&b.x!=null&&a.x!=null)(nb[id]=nb[id]||[]).push([Math.sign(b.x-a.x),Math.sign(b.y-a.y)])}))));
   [...st].sort((a,b)=>(nb[b.id]||[]).length-(nb[a.id]||[]).length).forEach(s=>{let best=null;
     Object.keys(DIRS).forEach(k=>{const b=box(S,s,k),d=DIRS[k];let c=k.length>1?1.5:k==="N"||k==="S"?.5:0;
       (nb[s.id]||[]).forEach(n=>{if(n[0]===Math.sign(d[0])&&n[1]===Math.sign(d[1]))c+=4;else if(!n[0]&&d[0]===0&&n[1]===Math.sign(d[1]))c+=4});
@@ -18,7 +18,7 @@ export function autoLabels(S){
 export const csvOut=(n,rows)=>dl(n,"text/csv;charset=utf-8","\ufeff"+rows.map(r=>r.join(";")).join("\r\n"));
 /* Kopfzeilen und Dateinamen folgen der UI-Sprache; der Import akzeptiert beide Sprachen */
 export const csvStops=S=>csvOut(t("haltestellen.csv"),[[t("Name"),t("Spalte"),t("Zeile"),t("Beschriftung"),t("Wegpunkt")],...S.stops.map(s=>[s.name,s.x??"",s.y??"",s.label||"E",s.wp?1:0])]);
-export const csvLines=S=>csvOut(t("linien.csv"),[[t("Linie"),t("Farbe"),t("Verlauf")],...S.lines.map(l=>[l.name,l.color,l.sections[0].map(i=>(S.stops.find(s=>s.id===i)||{}).name).join("|")])]);
+export const csvLines=S=>csvOut(t("linien.csv"),[[t("Linie"),t("Farbe"),t("Verlauf")],...S.lines.map(l=>[l.name,l.color,l.sections[0].map(i=>(S.stops.find(s=>s.id===sidOf(i))||{}).name).join("|")])]);
 export function csvIn(S,txt){
   const rows=txt.replace(/^\ufeff/,"").split(/\r?\n/).filter(r=>r.trim()).map(r=>r.split(r.includes(";")?";":",").map(c=>c.trim()));if(!rows.length)return 0;
   /* Kopfzeilen deutsch oder englisch: Name;Spalte;Zeile / Name;Column;Row und Linie;Farbe;Verlauf / Line;Colour;Route */
@@ -28,16 +28,16 @@ export function csvIn(S,txt){
   else if(["linie","line"].includes(h[0]))rows.forEach(r=>{const ids=(r[col("verlauf","route")]||"").split("|").map(x=>x.trim()).filter(Boolean).map(n=>get(n).id),c=r[col("farbe","colour","color")];S.lines.push({id:newId(),name:r[0],color:/^#[0-9a-f]{6}$/i.test(c)?c:PAL[S.lines.length%PAL.length],shape:"pill",closed:false,cats:[S.design.cats[0].id],dir:{},sections:[ids]})});
   else return -1;return rows.length}
 /* Auswahl: markierte Linien samt Haltestellen als Fragment */
-export function exportSel(S,ids){const ls=S.lines.filter(l=>ids.includes(l.id)),u=new Set(ls.flatMap(l=>l.sections.flat()));
+export function exportSel(S,ids){const ls=S.lines.filter(l=>ids.includes(l.id)),u=new Set(ls.flatMap(l=>l.sections.flat().map(sidOf)));
   dl(t("auswahl.json"),"application/json",JSON.stringify({fragment:1,cats:S.design.cats,lines:ls,stops:S.stops.filter(s=>u.has(s.id))},null,1))}
-export function importSel(S,f,dx=0,dy=0){const m={};
+export function importSel(S,f,dx=0,dy=0){const m={},mk=e=>entryId(m[sidOf(e)]||sidOf(e),locOf(e));migrate(f);
   f.stops.forEach(s=>{const n=newId();m[s.id]=n;const c=JSON.parse(JSON.stringify(s));c.id=n;if(c.x!=null){c.x+=dx;c.y+=dy}(c.alt||[]).forEach(a=>{if(a.x!=null){a.x+=dx;a.y+=dy}});S.stops.push(c)});
-  const mapK=o=>o&&Object.fromEntries(Object.entries(o).map(([k,v])=>[m[k]||k,v]));
+  const mapK=o=>o&&Object.fromEntries(Object.entries(o).map(([k,v])=>[mk(k),v]));
   f.cats.forEach(c=>{if(!S.design.cats.some(x=>x.id===c.id))S.design.cats.push(c)});
-  f.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l));c.id=newId();c.sections=c.sections.map(s=>s.map(i=>m[i]||i));["dir","pass","temp","via","loc"].forEach(k=>{if(c[k])c[k]=mapK(c[k])});delete c.follow;S.lines.push(c)})}
+  f.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l));c.id=newId();c.sections=c.sections.map(s=>s.map(mk));["dir","pass","temp","via","bo"].forEach(k=>{if(c[k])c[k]=mapK(c[k])});delete c.follow;S.lines.push(c)})}
 
 export function exportMsel(S,m){const set=new Set(m.s.map(i=>i.split("#")[0])),ls=[];
-  S.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l)),keep=[];c.sections.forEach((s,i)=>{const f=s.filter(x=>set.has(x));if(f.length>1)keep.push([f,(l.cats||[])[i]||S.design.cats[0].id])});
+  S.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l)),keep=[];c.sections.forEach((s,i)=>{const f=s.filter(x=>set.has(sidOf(x)));if(f.length>1)keep.push([f,(l.cats||[])[i]||S.design.cats[0].id])});
     if(!keep.length)return;c.sections=keep.map(k=>k[0]);c.cats=keep.map(k=>k[1]);delete c.follow;ls.push(c)});
   dl(t("auswahl.json"),"application/json",JSON.stringify({fragment:1,cats:S.design.cats,lines:ls,stops:S.stops.filter(s=>set.has(s.id))},null,1))}
 const RK="liniennetz-recent";

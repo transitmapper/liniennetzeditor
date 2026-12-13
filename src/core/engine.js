@@ -50,6 +50,38 @@ const tw=(t,tp)=>{try{if(!_cx&&typeof document!=="undefined")_cx=document.create
 const catOf=(l,si)=>S.design.cats.find(c=>c.id===(l.cats||[])[si])||S.design.cats[0];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+/* ---------- Halte-Einträge ----------
+   Ein Eintrag in line.sections ist die Haltestellen-ID (Hauptstandort) oder "ID#n" (n-ter Zusatzstandort).
+   line.dir, line.pass und line.temp gelten je Standort und nutzen dieselbe Kennung; line.via und line.bo je Haltestelle. */
+const sidOf=e=>String(e).split("#")[0], locOf=e=>+String(e).split("#")[1]||0, entryId=(sid,k)=>k?sid+"#"+k:sid;
+const ATTR=["dir","pass","temp"];
+/* Nummeriert die Standorte einer Haltestelle in einer Linie um (map: alte Nummer -> neue Nummer) und zieht die Eigenschaften mit */
+function remapLoc(l,sid,map){
+  const before=new Set(l.sections.flat().filter(e=>sidOf(e)===sid).map(locOf));
+  l.sections=l.sections.map(c=>c.map(e=>sidOf(e)===sid?entryId(sid,map(locOf(e))):e));
+  ATTR.forEach(a=>{const o=l[a];if(!o)return;const val={}, moved={};
+    Object.keys(o).filter(q=>sidOf(q)===sid).forEach(q=>{val[locOf(q)]=o[q];delete o[q]});
+    const ks=Object.keys(val).map(Number).sort((x,y)=>(map(x)===x?0:1)-(map(y)===y?0:1)); // unveränderte Standorte haben Vorrang
+    ks.forEach(k=>{const t=map(k);if(moved[t])return;moved[t]=1;if(t!==k&&before.has(t)&&map(t)===t)return;o[entryId(sid,t)]=val[k]});
+  });
+}
+/* Alte Projekte: Standort je Linie und Haltestelle (line.loc) in die einzelnen Einträge übertragen */
+function migrate(P){
+  (P.lines||[]).forEach(l=>{
+    if(!l.loc)return;
+    Object.entries(l.loc).forEach(([sid,n])=>{
+      const s=(P.stops||[]).find(x=>x.id===sid);
+      if(n>0&&s&&n<=(s.alt||[]).length){
+        l.sections=l.sections.map(c=>c.map(e=>e===sid?entryId(sid,n):e));
+        ATTR.forEach(a=>{const o=l[a];if(o&&sid in o){o[entryId(sid,n)]=o[sid];delete o[sid]}});
+      }
+    });
+    delete l.loc;
+  });
+  return P;
+}
+export{sidOf,locOf,entryId,remapLoc,migrate};
+
 /* ---------- Geometrie ---------- */
 /* Verlauf zwischen zwei Rasterpunkten. Standard: gerader Anteil auf beide Enden verteilt, dazwischen die Schräge (45°).
    f: bei ungerader Aufteilung wandert der größere Teil an das andere Ende (bei m="rect": Richtung des Knicks).
@@ -93,11 +125,12 @@ function build0(ui){
   const gap=Math.max(...S.design.cats.map(c=>c.w))+3, paths=[], used=new Set(), I={}, hits={}, lanes={}, hl=[], sl=[], ends={}, passN=new Set(), secs=[];
   const eff=(l,si)=>{ // eigene Halte; bei „folgt Linie“ werden Zwischenhalte der Referenzlinie als Durchfahrt ergänzt
     const own=l.sections[si], R=(l.follow||{})[si]&&line(l.follow[si]), out=[];
-    own.forEach((id,k)=>{
-      out.push({id,loc:(l.loc||{})[id]||0});
-      const nx=own[k+1]; if(!R||nx==null) return;
-      for(const sc of R.sections){const a=sc.indexOf(id),b=sc.indexOf(nx);
-        if(a>=0&&b>=0&&Math.abs(a-b)>1){(a<b?sc.slice(a+1,b):sc.slice(b+1,a).reverse()).forEach(x=>out.push({id:x,auto:1,loc:(R.loc||{})[x]||0}));break}}
+    own.forEach((en,k)=>{
+      const id=sidOf(en); out.push({id,loc:locOf(en)});
+      if(!R||own[k+1]==null) return;
+      const nx=sidOf(own[k+1]);
+      for(const sc of R.sections){const ids=sc.map(sidOf),a=ids.indexOf(id),b=ids.indexOf(nx);
+        if(a>=0&&b>=0&&Math.abs(a-b)>1){(a<b?sc.slice(a+1,b):sc.slice(b+1,a).reverse()).forEach(x=>out.push({id:sidOf(x),auto:1,loc:locOf(x)}));break}}
     });
     return out;
   };
@@ -121,9 +154,10 @@ function build0(ui){
     const N=gp.length, M=cy?N:N-1, dirs=[];
     for(let j=0;j<M;j++){const p=gp[j],q=gp[(j+1)%N];dirs.push({x:sgn(q.x-p.x),y:sgn(q.y-p.y)})}
     const cat=catOf(l,si); secs.push({l,li,si,cy,gp,at,dirs,N,M,w:cat.w,cat,ekeys,efws});
-    const cnt=id=>l.sections.reduce((t,c)=>t+c.filter(x=>x===id).length,0);
-    if(!cy){const q=secs[secs.length-1];[st[0],st[st.length-1]].forEach((nd,k)=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.sid]&&!nd.auto)q["e"+k]=1})}
-    if(!cy)[st[0],st[st.length-1]].forEach(nd=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.sid]){const e=ends[nd.sid]=ends[nd.sid]||[];if(!e.includes(l))e.push(l)}});
+    // direkt aufeinanderfolgende Standorte derselben Haltestelle zählen als ein Halt
+    const cnt=id=>l.sections.reduce((t,c)=>t+c.filter((x,i)=>sidOf(x)===id&&!(i&&sidOf(c[i-1])===id)).length,0);
+    if(!cy){const q=secs[secs.length-1];[st[0],st[st.length-1]].forEach((nd,k)=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.id]&&!nd.auto)q["e"+k]=1})}
+    if(!cy)[st[0],st[st.length-1]].forEach(nd=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.id]){const e=ends[nd.sid]=ends[nd.sid]||[];if(!e.includes(l))e.push(l)}});
   }));
   /* 2. Spuren je Rasterschritt: alle Linien, die denselben Schritt nutzen, laufen nebeneinander */
   const use={}, fz=new Set(); // fz: Rasterschritte, die auf Wunsch (S.str) geradlinig bleiben, ohne Abweichungsgrenze
@@ -237,7 +271,7 @@ function build0(ui){
       } else {const X=A||B, o=A?so[ii]:so[oi]; pp=[{...P(X,o),r:0}]}
       if(nd){
         const X=B||A, u=X.u, pv=pp.length?pp:[P(X,so[B?oi:ii])];
-        if(!((l.pass||{})[nd.sid]||nd.auto)){
+        if(!((l.pass||{})[nd.id]||nd.auto)){
           const q=I[nd.id]=I[nd.id]||{pts:[],u:null,mw:0,ls:[],axes:new Set()};
           pv.forEach(p=>q.pts.push(p)); q.mw=Math.max(q.mw,sec.w); q.u=q.u||u; [A,B].forEach(X=>X&&q.axes.add(axisOf(X.u)));
           if(!q.ls.some(x=>x.id===l.id)) q.ls.push({id:l.id,x:pv[0].x,y:pv[0].y,u});
@@ -287,7 +321,7 @@ function stopSvg(n,ui,ends,lab){
       half=(t1-t0)/2; mid={x:c.x+a.x*(t0+t1)/2,y:c.y+a.y*(t0+t1)/2};
     }
   }
-  const hi=ui&&sel===n.id; let o=""; const tm=e=>!!(e.x&&(line(e.x.id).temp||{})[n.sid]);
+  const hi=ui&&sel===n.id; let o=""; const tm=e=>!!(e.x&&(line(e.x.id).temp||{})[n.id]);
   if(box){
     const rr=(i,col,r)=>`<rect x="${box.x0+i}" y="${box.y0+i}" width="${box.x1-box.x0-2*i}" height="${box.y1-box.y0-2*i}" rx="${Math.max(0,r)}" fill="${col}"/>`;
     if(ui) o+=`<rect x="${box.x0-4}" y="${box.y0-4}" width="${box.x1-box.x0+8}" height="${box.y1-box.y0+8}" fill="transparent"/>`;
@@ -301,7 +335,7 @@ function stopSvg(n,ui,ends,lab){
     gr.forEach(g=>{if(ui)o+=cap(g,2*R+8,"transparent");o+=(sp.bw>0?cap(g,2*R,hi?"#0f6cbd":tm(g[0])?sp.tc:sp.color):"")+cap(g,2*R-2*sp.bw,sp.fill)});
   }
   if(q){
-    const dr=e=>(line(e.x.id).dir||{})[n.sid], ev=e=>({x:e.x.u.x*dr(e),y:e.x.u.y*dr(e)}), fl=pos.filter(dr), k=Math.max(3.5,R-sp.bw-2.5);
+    const dr=e=>(line(e.x.id).dir||{})[n.id], ev=e=>({x:e.x.u.x*dr(e),y:e.x.u.y*dr(e)}), fl=pos.filter(dr), k=Math.max(3.5,R-sp.bw-2.5);
     const same=fl.length===pos.length&&fl.every(e=>ev(e).x*ev(fl[0]).x+ev(e).y*ev(fl[0]).y>.9);
     const at=e=>box?{x:e.x.x,y:e.x.y}:{x:c.x+a.x*e.t,y:c.y+a.y*e.t};
     if(fl.length&&same) o+=tri(mid,fl[0].x.u,dr(fl[0]),k,sp.color);
@@ -337,8 +371,8 @@ function stopSvg(n,ui,ends,lab){
 }
 function routeTxt(l){
   if(l.route) return l.route;
-  const nm=id=>((stop(id)||{}).name||"").replace(/\n/g," ");
-  return l.sections.filter(c=>c.length>1).map((c,i)=>{const v=c.slice(1,-1).filter(x=>(l.via||{})[x]).map(nm),rg=i===0&&l.closed;return [nm(c[0]),...v,...(rg?[]:[nm(c[c.length-1])])].join(" – ")+(rg?" (Ringlinie)":"")}).join("; ");
+  const nm=e=>((stop(sidOf(e))||{}).name||"").replace(/\n/g," ");
+  return l.sections.filter(c=>c.length>1).map((c,i)=>{const v=c.slice(1,-1).filter(x=>(l.via||{})[sidOf(x)]).map(nm).filter((n,j,a)=>n!==a[j-1]),rg=i===0&&l.closed;return [nm(c[0]),...v,...(rg?[]:[nm(c[c.length-1])])].join(" – ")+(rg?" (Ringlinie)":"")}).join("; ");
 }
 const dashOf=d=>d==="dash"?"14 9":d==="dot"?"1 10":"";
 /* Rundungen an den Knicken wie bei den Linien */
@@ -415,8 +449,8 @@ function extras(){
     /* Haltestellensymbole und Zeichnungen: nur, wenn sie im Plan vorkommen; sortiert nach Wichtigkeit (Netz, Haltestellen, Zeichnungen) */
     const kinds={};
     Object.entries(info).forEach(([nid,q])=>{
-      const sid=nid.split("#")[0], nd=q.ls.filter(e=>(line(e.id).dir||{})[sid]).length, np=LB.pass&&LB.pass.has(nid);
-      if(np) kinds.part=1; if(nd&&nd===q.ls.length) kinds.dirAll=1; else if(nd) kinds.dirSome=1; if(!np&&!nd) kinds.plain=1; if(q.ls.some(e=>(line(e.id).temp||{})[sid])) kinds.temp=1;
+      const nd=q.ls.filter(e=>(line(e.id).dir||{})[nid]).length, np=LB.pass&&LB.pass.has(nid);
+      if(np) kinds.part=1; if(nd&&nd===q.ls.length) kinds.dirAll=1; else if(nd) kinds.dirSome=1; if(!np&&!nd) kinds.plain=1; if(q.ls.some(e=>(line(e.id).temp||{})[nid])) kinds.temp=1;
     });
     ["plain","part","dirAll","dirSome","temp"].forEach(k=>{const t=LT(k);
       if(!kinds[k]) return;
@@ -465,7 +499,8 @@ function svgMarkup(ui){
   if(ui) B.hl.forEach(h=>out+=`<polyline data-e="${h.e}~${esc(h.a)}"${B.hits[h.e]&&B.hits[h.e].m?' data-m="1"':''} points="${h.p}" fill="none" stroke="transparent" stroke-width="${Math.max(14,h.w+8)}" stroke-linejoin="round" stroke-linecap="round" style="cursor:pointer"/>`);
   const sp=SP();
   S.stops.forEach(s=>{const ns=nodes(s).filter(n=>n.x!=null);
-    for(let i=1;i<ns.length;i++){const r=route(ns[i-1],ns[i]).map((p,j,ar)=>({x:p.x*G,y:p.y*G,r:j&&j<ar.length-1?RAD:0}));out+=`<path d="${pathD(r,false)}" fill="none" stroke="${sp.cc}" stroke-width="${sp.cw}" stroke-linejoin="round"/>`}});
+    for(let i=1;i<ns.length;i++){if(B.hits[ek(ns[i-1],ns[i])])continue; // Linie fährt direkt zwischen den Standorten
+      const r=route(ns[i-1],ns[i]).map((p,j,ar)=>({x:p.x*G,y:p.y*G,r:j&&j<ar.length-1?RAD:0}));out+=`<path d="${pathD(r,false)}" fill="none" stroke="${sp.cc}" stroke-width="${sp.cw}" stroke-linejoin="round"/>`}});
   let sg=""; NB=[];
   S.stops.forEach(s=>nodes(s).filter(n=>n.x!=null&&!(ui&&B.hid&&!s.wp&&!B.used.has(s.id))&&(s.wp||!(B.thru.has(n.id)&&!B.I[n.id]))).forEach((n,i)=>{
     if(s.wp){if(ui){const x=n.x*G,y=n.y*G;sg+=`<g data-s="${n.id}" style="cursor:move"><path d="M${x-7} ${y}L${x} ${y-7}L${x+7} ${y}L${x} ${y+7}Z" fill="#fff" stroke="${sel===n.id?"#0f6cbd":"#999"}" stroke-width="2"/></g>`}return}

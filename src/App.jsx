@@ -9,7 +9,7 @@ import {PlanDialog,StopDialog,DesignDialog} from "./Dialogs2.jsx";
 import {DrawPanel,DrawDialog} from "./DrawPanel.jsx";
 import {Shell,R,Tx,Ck} from "./ui.jsx";
 import {autoLabels,csvStops,csvLines,csvIn,exportSel,importSel,exportMsel,dl,addRecent,fname} from "./tools.js";
-import {svgMarkup,setS,demo,CW,CH} from "./core/engine.js";
+import {svgMarkup,setS,demo,CW,CH,sidOf} from "./core/engine.js";
 import {canFS,openProject,savePick,writeTo,perm,autoPref} from "./files.js";
 import {siteUrl,t,locale} from "./i18n.js";
 const Gp=({t,children})=><div style={{display:"flex",flexDirection:"column",padding:"0 12px",borderRight:"1px solid var(--colorNeutralStroke2)"}}><div style={{display:"flex",gap:6,alignItems:"flex-end",flex:1}}>{children}</div><div style={{fontSize:11,textAlign:"center",opacity:.7,marginTop:4}}>{t}</div></div>;
@@ -47,7 +47,7 @@ export default function App(){
   const png=()=>{setS(S);const u=URL.createObjectURL(new Blob([svgMarkup(false)],{type:"image/svg+xml"})),im=new Image();im.onload=()=>{const c=document.createElement("canvas"),k=Math.min(+S.pngk||2,16000/(32*Math.max(CW(),CH())));c.width=CW()*32*k;c.height=CH()*32*k;const x=c.getContext("2d");x.scale(k,k);x.drawImage(im,0,0);c.toBlob(b=>{const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=fname(S,"png");a.click()})};im.src=u};
   const pdf=()=>{const w=window.open("");if(!w)return alert(t("Pop-ups erlauben."));setS(S);const pg=S.page&&S.page.fmt!=="free"?";size:"+S.page.fmt+" "+(S.page.orient==="port"?"portrait":"landscape"):"";w.document.write("<title>"+fname(S).replace(/[<&]/g,"")+"</title><style>@page{margin:0"+pg+"}body{margin:0}svg{width:100%;height:auto}</style>"+svgMarkup(false));w.document.close();setTimeout(()=>w.print(),400)};
   const sorted=[...S.stops].sort((a,b)=>a.name.localeCompare(b.name,locale()));
-  const delSel=()=>{edit(D=>{const m=msel;D.stops=D.stops.filter(s=>!m.s.includes(s.id));D.lines.forEach(l=>{l.sections=l.sections.map(c=>c.filter(i=>!m.s.includes(i)))});D.objs=(D.objs||[]).filter(o=>!m.o.includes(o.id));D.texts=(D.texts||[]).filter(o=>!m.t.includes(o.id));D.anns=(D.anns||[]).filter(o=>!m.a.includes(o.id))});set({msel:null})};
+  const delSel=()=>{edit(D=>{const m=msel;D.stops=D.stops.filter(s=>!m.s.includes(s.id));D.lines.forEach(l=>{l.sections=l.sections.map(c=>c.filter(i=>!m.s.includes(sidOf(i))))});D.objs=(D.objs||[]).filter(o=>!m.o.includes(o.id));D.texts=(D.texts||[]).filter(o=>!m.t.includes(o.id));D.anns=(D.anns||[]).filter(o=>!m.a.includes(o.id))});set({msel:null})};
   const panels={
    start:<>
     <Gp t={t("Datei")}><Button onClick={()=>{if(!st.dirty||confirm(t("Ungespeicherte Änderungen gehen verloren. Trotzdem zum Startbildschirm?")))set({wiz:"start"})}}>{t("Neu")}</Button><Button onClick={()=>canFS?openProject():fileRef.current.click()}>{t("Öffnen")}</Button><Button onClick={()=>save()}>{t("Speichern")}</Button>{canFS&&<Button onClick={()=>save(true)}>{t("Speichern unter…")}</Button>}<Button onClick={()=>st.load(demo(st.lang))}>{t("Beispielnetz")}</Button>{canFS&&<Ck v={auto} on={v=>{try{localStorage["liniennetz-auto"]=v?"1":"0"}catch{}set({auto:!!v})}} t={t("Autospeichern")}/>}</Gp>

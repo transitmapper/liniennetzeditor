@@ -2,7 +2,7 @@ import React,{useState} from "react";
 import {Button,TabList,Tab,Label,Slider} from "@fluentui/react-components";
 import {useStore} from "./store.js";
 import {Shell,R,Tx,Sl,Ck,Co,Ta} from "./ui.jsx";
-import {setS,SP,TP,TN,LT,TR,OSt,defDesign,newId,pageSync,DIRS,getLB,TNs} from "./core/engine.js";
+import {setS,SP,TP,TN,LT,TR,OSt,defDesign,newId,pageSync,DIRS,getLB,TNs,sidOf,remapLoc} from "./core/engine.js";
 import {t,tr,locale} from "./i18n.js";
 function BadgeEditor({id}){
   const {S,edit}=useStore(),s=S.stops.find(x=>x.id===id),ends=((getLB().ends||{})[id]||[]).map(l=>l.id),ids=[...ends,...(s.badges||[]).filter(i=>!ends.includes(i))],ln=i=>S.lines.find(l=>l.id===i);
@@ -84,8 +84,8 @@ export function StopDialog(){
         <R><Tx l={t("Anmerkung (Fußnote)")} v={s.fn||""} on={v=>up("fn",v)}/></R>
         <BadgeEditor id={id}/>
         <R><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);(q.alt=q.alt||[]).push({x:null,y:null});set({sel:id+"#"+q.alt.length})})}}>{t("Standort aufsplitten")}</Button></R>
-        {(s.alt||[]).map((a,k)=><R key={k}><span>{t("Standort {n}",{n:k+2})}{a.x==null?" "+t("(nicht gesetzt)"):""}</span><Button onClick={()=>set({sel:id+"#"+(k+1)})}>{t("Setzen")}</Button><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);q.alt.splice(k,1);D.lines.forEach(l=>{const m=l.loc;if(m&&m[id]!=null){if(m[id]===k+1)m[id]=0;else if(m[id]>k+1)m[id]--}})});set({sel:id})}}>{t("Löschen")}</Button></R>)}</>}
-      <R><Button onClick={()=>{edit(D=>{D.stops=D.stops.filter(x=>x.id!==id);D.lines.forEach(l=>{l.sections=l.sections.map(c=>c.filter(i=>i!==id))})});set({sel:null})}}>{t("Haltestelle löschen")}</Button></R></>}</Shell>;
+        {(s.alt||[]).map((a,k)=><R key={k}><span>{t("Standort {n}",{n:k+2})}{a.x==null?" "+t("(nicht gesetzt)"):""}</span><Button onClick={()=>set({sel:id+"#"+(k+1)})}>{t("Setzen")}</Button><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);q.alt.splice(k,1);D.lines.forEach(l=>remapLoc(l,id,n=>n===k+1?0:n>k+1?n-1:n))});set({sel:id})}}>{t("Löschen")}</Button></R>)}</>}
+      <R><Button onClick={()=>{edit(D=>{D.stops=D.stops.filter(x=>x.id!==id);D.lines.forEach(l=>{l.sections=l.sections.map(c=>c.filter(i=>sidOf(i)!==id))})});set({sel:null})}}>{t("Haltestelle löschen")}</Button></R></>}</Shell>;
 }
 export function DesignDialog(){
   const {S,dlg,dtab,edit}=useStore(),set=useStore.setState;
