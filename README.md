@@ -14,7 +14,7 @@ The program calculates connections, rounded corners, bundling of parallel lines,
 - Landing page (English): https://transitmapper.github.io/liniennetzeditor/en/
 - Landing page (German): https://transitmapper.github.io/liniennetzeditor/
 
-Runs entirely in your browser, with no server and no account. All data stays on your computer.
+Runs entirely in your browser, with no server and no account. All data stays on your computer. Javascript must be activated, otherwise the editor will not work.
 
 > **Language:** The editor interface is available in English and German. Switch with the button at the top right;
 > the open project stays in memory and the address changes between `/app/` and `/en/app/`.
