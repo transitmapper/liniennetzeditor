@@ -32,6 +32,11 @@
         "type": "verbessert",
         "de": "Einheitliche Fluent-Icons mit Tooltips",
         "en": "Consistent Fluent icons with tooltips"
+      },
+      {
+        "type": "info",
+        "de": "Fröhliche Weihnachten an alle!",
+        "en": "Merry christmas to everyone!"
       }
     ]
   }
