@@ -3,8 +3,8 @@ import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 const data=JSON.parse(readFileSync("changelog.json","utf8"));
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const L={
-  de:{dir:"public/changelog",up:"../",title:"Versionsverlauf",loc:"de-DE",open:"Editor öffnen",home:"Start",k:{neu:"Neu",verbessert:"Verbessert",behoben:"Behoben"}},
-  en:{dir:"public/en/changelog",up:"../../",title:"Changelog",loc:"en-GB",open:"Open the editor",home:"Home",k:{neu:"New",verbessert:"Improved",behoben:"Fixed"}}};
+  de:{dir:"public/changelog",up:"../",title:"Versionsverlauf",loc:"de-DE",open:"Editor öffnen",home:"Start",k:{neu:"Neu",verbessert:"Verbessert",behoben:"Behoben",info:"Info"}},
+  en:{dir:"public/en/changelog",up:"../../",title:"Changelog",loc:"en-GB",open:"Open the editor",home:"Home",k:{neu:"New",verbessert:"Improved",behoben:"Fixed",info:"Info"}}};
 const sorted=[...data].sort((a,b)=>String(b.version).localeCompare(String(a.version),"en",{numeric:true}));
 for(const [lang,c] of Object.entries(L)){
   const date=d=>d?new Date(d).toLocaleDateString(c.loc,{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}):"";

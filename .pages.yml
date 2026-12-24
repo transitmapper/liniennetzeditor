@@ -22,5 +22,6 @@ content:
                 - { value: neu, label: Neu }
                 - { value: verbessert, label: Verbessert }
                 - { value: behoben, label: Behoben }
+                - { value: info, label: Info }
           - { name: de, label: Text (Deutsch), type: text, required: true }
           - { name: en, label: Text (Englisch), type: text, required: true }
