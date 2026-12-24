@@ -1,27 +1,33 @@
 import React from "react";
 import {Dialog,DialogSurface,DialogBody,DialogTitle,DialogContent,DialogActions,Button,Input,Select,Accordion,AccordionItem,AccordionHeader,AccordionPanel,Label} from "@fluentui/react-components";
-import {useStore} from "./store.js";import {R,Tx,Sl,Ck} from "./ui.jsx";import {newId,PAL,ink,sidOf,locOf,entryId} from "./core/engine.js";
+import {useStore} from "./store.js";import {R,Tx,Sl,Ck} from "./ui.jsx";import {newId,PAL,ink,sidOf,locOf,entryId,locsOf,joinLocs,posName} from "./core/engine.js";
 import {overlaps} from "./tools.js";
 import {Shell} from "./ui.jsx";
 import {t,tr,locale} from "./i18n.js";
+import {IB} from "./icons.jsx";
+import {Circle16Filled as Full,CircleHalfFill16Regular as Half,Circle16Regular as Empty,ArrowRight16Regular as Fwd,ArrowLeft16Regular as Bwd,ArrowBidirectionalLeftRight16Regular as Both,Flag16Filled,Flag16Regular,Square16Filled,Square16Regular,Dismiss16Regular,Add16Regular} from "@fluentui/react-icons";
 const mini={size:"small",appearance:"subtle",style:{minWidth:24,padding:"0 4px"}};
 function Chip({l,si,k,sid}){
-  const {S,edit}=useStore(),base=sidOf(sid),at=locOf(sid),s=S.stops.find(x=>x.id===base); if(!s)return null;
-  const ed=fn=>edit(D=>fn(D.lines.find(x=>x.id===l.id)));
-  const pass=(l.pass||{})[sid],temp=(l.temp||{})[sid],dv=(l.dir||{})[sid];
+  const {S,edit}=useStore(),base=sidOf(sid),locs=locsOf(sid),s=S.stops.find(x=>x.id===base); if(!s)return null;
+  const ed=fn=>edit(D=>fn(D.lines.find(x=>x.id===l.id))), n=(s.alt||[]).length+1;
+  const free=a=>[...Array(n).keys()].filter(i=>!a.includes(i));
+  /* Positionen des Eintrags ändern; Schalter nicht mehr angefahrener Positionen wandern mit oder entfallen */
+  const setLocs=(next,from,to)=>ed(L=>{const used=p=>L.sections.some(c=>c.some(e=>sidOf(e)===base&&locsOf(e).includes(p))),fresh=to!=null&&!used(to);
+    L.sections[si][k]=joinLocs(base,next);
+    if(from!=null&&!used(from))["dir","pass","temp"].forEach(a=>{const o=L[a],q=entryId(base,from);if(!o||!(q in o))return;if(fresh)o[entryId(base,to)]=o[q];delete o[q]})});
   return <span draggable onDragStart={e=>e.dataTransfer.setData("t",JSON.stringify({l:l.id,si,k}))} onDragOver={e=>e.preventDefault()}
     onDrop={e=>{e.preventDefault();const f=JSON.parse(e.dataTransfer.getData("t")||"{}");if(f.l!==l.id||f.si!==si||f.k===k)return;ed(L=>{const a=L.sections[si],[m]=a.splice(f.k,1);a.splice(k,0,m)})}}
-    style={{display:"inline-flex",alignItems:"center",border:"1px solid var(--colorNeutralStroke1)",borderRadius:12,padding:"0 4px 0 9px",margin:2,fontSize:12,cursor:"grab"}}>
-    {pass?<s>{s.name}</s>:s.name}
-    {!s.wp&&<><Button {...mini} title={t("Halt / zeitweise / Durchfahrt")} onClick={()=>ed(L=>{const m=L.pass=L.pass||{},q=L.temp=L.temp||{};if(m[sid])delete m[sid];else if(q[sid]){delete q[sid];m[sid]=1}else q[sid]=1})}>{pass?"○":temp?"◐":"●"}</Button>
-      <Button {...mini} title={t("Richtungshalt")} onClick={()=>ed(L=>{const d=L.dir=L.dir||{};if(!d[sid])d[sid]=1;else if(d[sid]===1)d[sid]=-1;else delete d[sid]})}>{dv===1?"→":dv===-1?"←":"·"}</Button>
-      <Button {...mini} title={t("Zwischenhalt in Linienübersicht")} onClick={()=>ed(L=>{const m=L.via=L.via||{};if(m[base])delete m[base];else m[base]=1})}>{(l.via||{})[base]?"⚑":"⚐"}</Button><Button {...mini} title={t("Badge an Endhaltestelle umrandet (Linienfarbe, weiß gefüllt)")} onClick={()=>ed(L=>{const m=L.bo=L.bo||{};if(m[base])delete m[base];else m[base]=1})}>{(l.bo||{})[base]?"▣":"▢"}</Button>
-      {(s.alt||[]).length>0&&<Button {...mini} title={t("Standort dieses Halts")} onClick={()=>ed(L=>{
-        const nw=entryId(base,(at+1)%(s.alt.length+1)),used=e=>L.sections.some(c=>c.includes(e)),fresh=!used(nw);
-        L.sections[si][k]=nw;
-        /* Wird der alte Standort nirgends mehr angefahren, wandern seine Eigenschaften mit */
-        if(!used(sid))["dir","pass","temp"].forEach(a=>{const o=L[a];if(!o||!(sid in o))return;if(fresh)o[nw]=o[sid];delete o[sid]})})}>#{at+1}</Button>}</>}
-    <Button {...mini} onClick={()=>ed(L=>{L.sections[si].splice(k,1)})}>×</Button></span>;
+    style={{display:"inline-flex",flexWrap:"wrap",alignItems:"center",border:"1px solid var(--colorNeutralStroke1)",borderRadius:12,padding:"0 4px 0 9px",margin:2,fontSize:12,cursor:"grab"}}>
+    {locs.map((at,p)=>{const id=entryId(base,at),pass=(l.pass||{})[id],temp=(l.temp||{})[id],dv=(l.dir||{})[id],name=posName(s,at);
+      return <span key={at} style={{display:"inline-flex",alignItems:"center",marginRight:4}}>{pass?<s>{name}</s>:name}
+        {!s.wp&&<><IB {...mini} tip={t("Halt / zeitweise / Durchfahrt")} icon={pass?Empty:temp?Half:Full} onClick={()=>ed(L=>{const m=L.pass=L.pass||{},q=L.temp=L.temp||{};if(m[id])delete m[id];else if(q[id]){delete q[id];m[id]=1}else q[id]=1})}/>
+          <IB {...mini} tip={t("Richtungshalt")} icon={dv===1?Fwd:dv===-1?Bwd:Both} onClick={()=>ed(L=>{const d=L.dir=L.dir||{};if(!d[id])d[id]=1;else if(d[id]===1)d[id]=-1;else delete d[id]})}/>
+          {n>1&&<Button {...mini} title={t("Standort dieses Halts")} disabled={!free(locs).length} onClick={()=>{const f=free(locs),nw=f.find(i=>i>at)??f[0];setLocs(locs.map(x=>x===at?nw:x),at,nw)}}>#{at+1}</Button>}</>}
+        {locs.length>1&&<IB {...mini} icon={Dismiss16Regular} tip={t("Position entfernen")} onClick={()=>setLocs(locs.filter(x=>x!==at),at)}/>}</span>})}
+    {!s.wp&&<><IB {...mini} icon={Add16Regular} disabled={!free(locs).length} tip={n>1?t("Weitere Position anfahren"):t("Zuerst im Haltestellen-Dialog den Standort aufsplitten")} onClick={()=>setLocs([...locs,free(locs)[0]])}/>
+      <IB {...mini} tip={t("Zwischenhalt in Linienübersicht")} icon={(l.via||{})[base]?Flag16Filled:Flag16Regular} onClick={()=>ed(L=>{const m=L.via=L.via||{};if(m[base])delete m[base];else m[base]=1})}/>
+      <IB {...mini} tip={t("Badge an Endhaltestelle umrandet (Linienfarbe, weiß gefüllt)")} icon={(l.bo||{})[base]?Square16Filled:Square16Regular} onClick={()=>ed(L=>{const m=L.bo=L.bo||{};if(m[base])delete m[base];else m[base]=1})}/></>}
+    <IB {...mini} icon={Dismiss16Regular} tip={t("Halt entfernen")} onClick={()=>ed(L=>{L.sections[si].splice(k,1)})}/></span>;
 }
 export function LinesDialog(){
   const {S,dlg,edit,xsel}=useStore(),cats=S.design.cats,srt=[...S.stops].sort((a,b)=>a.name.localeCompare(b.name,locale()));
@@ -36,14 +42,14 @@ export function LinesDialog(){
           <Select value={(l.follow||{})[si]||""} onChange={(_,d)=>ed(L=>{L.follow=L.follow||{};if(d.value)L.follow[si]=d.value;else delete L.follow[si]})}><option value="">{t("folgt keiner Linie")}</option>{S.lines.filter(o=>o!==l).map(o=><option key={o.id} value={o.id}>{t("folgt {name}",{name:o.name})}</option>)}</Select>
           {si>0&&<Button size="small" onClick={()=>ed(L=>{L.sections.splice(si,1);(L.cats||[]).splice(si,1);const f={};Object.entries(L.follow||{}).forEach(([q,v])=>{q=+q;if(q<si)f[q]=v;else if(q>si)f[q-1]=v});L.follow=f})}>{t("Ast löschen")}</Button>}</div>
         <div>{sc.map((sid,k)=><Chip key={sid+k} l={l} si={si} k={k} sid={sid}/>)}</div>
-        <Select value="" onChange={(_,d)=>d.value&&ed(L=>{L.sections[si].push(d.value)})}><option value="">{t("Halt anhängen…")}</option>{srt.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</Select></div>)}
+        <Select value="" onChange={(_,d)=>d.value&&ed(L=>{L.sections[si].push(d.value)})}><option value="">{t("Halt anhängen…")}</option>{srt.flatMap(s=>[<option key={s.id} value={s.id}>{s.name}</option>,...(s.alt||[]).map((a,i)=>a.name?<option key={s.id+"#"+i} value={s.id+"#"+(i+1)}>{a.name}</option>:null)])}</Select></div>)}
       <Button style={{marginTop:8}} onClick={()=>ed(L=>{L.sections.push([]);(L.cats=L.cats||[]).push((cats[1]||cats[0]).id)})}>{t("Ast / Teilstück hinzufügen")}</Button></AccordionPanel></AccordionItem>})}</Accordion>
-    <p style={{opacity:.7,fontSize:12}}>{t("● Halt · ◐ zeitweise · ○ Durchfahrt · → ← Richtungshalt · ⚑ Zwischenhalt der Übersicht · Halte per Ziehen umsortieren. Ebene: Wo sich Linien überlagern, liegt die Linie mit der höheren Zahl oben (bei gleicher Zahl die weiter unten in der Liste).")}</p></Shell>;
+    <p style={{opacity:.7,fontSize:12}}>{[[Full,"Halt"],[Half,"zeitweise"],[Empty,"Durchfahrt"],[Fwd,"Richtungshalt vorwärts"],[Bwd,"Richtungshalt rückwärts"],[Both,"beide Richtungen"],[Flag16Filled,"Zwischenhalt der Übersicht"],[Square16Filled,"Badge umrandet"]].map(([I,n])=><span key={n} style={{display:"inline-flex",alignItems:"center",gap:3,marginRight:10}}><I/>{t(n)}</span>)}<br/>{t("Halte per Ziehen umsortieren. Ebene: Wo sich Linien überlagern, liegt die Linie mit der höheren Zahl oben (bei gleicher Zahl die weiter unten in der Liste).")}</p></Shell>;
 }
 export function CheckDialog(){
   const {S,dlg}=useStore(),used=new Set(S.lines.flatMap(l=>l.sections.flat().map(sidOf))),W=[],pm={};
   S.stops.forEach(s=>{if(s.wp)return;if(!used.has(s.id))W.push([s.id,t("{name}: keiner Linie zugeordnet",{name:s.name})]);else if(s.x==null)W.push([s.id,t("{name}: nicht platziert",{name:s.name})]);
-    if((s.alt||[]).some(a=>a.x==null))W.push([s.id,t("{name}: ein Standort ist nicht gesetzt",{name:s.name})]);if(s.x!=null)(pm[s.x+","+s.y]=pm[s.x+","+s.y]||[]).push(s)});
+    if((s.alt||[]).some(a=>a.x==null))W.push([s.id,t("{name}: ein Standort ist nicht gesetzt",{name:(s.alt.find(a=>a.x==null)||{}).name||s.name})]);if(s.x!=null)(pm[s.x+","+s.y]=pm[s.x+","+s.y]||[]).push(s)});
   Object.values(pm).filter(a=>a.length>1).forEach(a=>W.push([a[0].id,t("{names}: gleiche Position",{names:a.map(s=>s.name).join(" "+t("und")+" ")})]));
   S.lines.forEach(l=>{if(l.sections.every(c=>c.filter(i=>{const q=S.stops.find(x=>x.id===sidOf(i)),p=q&&(locOf(i)?(q.alt||[])[locOf(i)-1]:q);return p&&p.x!=null}).length<2))W.push([null,t("{name}: weniger als 2 platzierte Halte",{name:l.name})])});
   const all=dlg==="check"?[...W,...overlaps(S)]:[];

@@ -2,7 +2,7 @@ import React,{useRef} from "react";
 import {Button,Text} from "@fluentui/react-components";
 import {useStore} from "./store.js";
 import {Tx,Sl} from "./ui.jsx";
-import {setS,SP,TP,pageSync,CW,CH,defDesign} from "./core/engine.js";
+import {setS,SP,TP,pageSync,CW,CH,defDesign,strokes} from "./core/engine.js";
 import {recents,addRecent} from "./tools.js";
 import {canFS,openProject} from "./files.js";
 import {siteUrl,t,tr,locale} from "./i18n.js";
@@ -23,7 +23,7 @@ function PlanPv({S}){
 function DesignPv({S}){
   const c=S.design.cats,c2=c[1]||c[0],sp=SP(),SZ=({s:[5,0],m:[7,2],l:[10,5]})[sp.size]||[7,2],R=c[0].w/2+SZ[1]+sp.bw,tp=S.design.tpl.stop;
   const stp=(x,y,n)=><g key={n}><circle cx={x} cy={y} r={R-sp.bw/2} fill={sp.fill} stroke={sp.color} strokeWidth={sp.bw}/><text x={x} y={y-R-8} textAnchor="middle" fontFamily={ff(tp.font)} fontSize={tp.size} fontWeight={tp.b?700:400} fill={tp.color}>{n}</text></g>;
-  return <svg viewBox="0 0 320 240" style={{width:"100%"}}><g fill="none" strokeLinejoin="round"><path d="M20 70H110L170 130" stroke="#1d6fb8" strokeWidth={c2.w} strokeLinecap={c2.dash==="dash"?"butt":"round"} strokeDasharray={dsh(c2.dash)}/><path d="M20 190H110L170 130H300" stroke="#d62828" strokeWidth={c[0].w} strokeLinecap={c[0].dash==="dash"?"butt":"round"} strokeDasharray={dsh(c[0].dash)}/></g>
+  return <svg viewBox="0 0 320 240" style={{width:"100%"}}><g dangerouslySetInnerHTML={{__html:[["M20 70H110L170 130",c2,"#1d6fb8"],["M20 190H110L170 130H300",c[0],"#d62828"]].flatMap(([d,k,col])=>strokes(d,{...k,color:col},dsh(k.dash)||"")).join("")}}/>
     {stp(60,190,"Erfurt")}{stp(170,130,"Weimar")}{stp(260,130,"Jena")}<text x="20" y="226" fontSize="11" fill="#777">{t("Vorschau: Haltestellen, Linienstärken, Schrift")}</text></svg>;
 }
 export default function Wizard(){

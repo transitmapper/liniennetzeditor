@@ -26,7 +26,9 @@ Runs entirely in your browser, with no server and no account. All data stays on 
 - Setup wizard for the plan and the design
 - Lines with trunk, branches, loop lines, pass-through stops, direction-only stops, temporary service and coupling
 - Bundling of parallel lines with adjustable lane order
-- Split stops, waypoints, multi-line names with automatic hyphenation
+- Line structures (solid, hollow, edged, centre line, two-colour, pale), line badges per section, movable diagonals
+- Version history page generated from `changelog.json` (editable with Pages CMS)
+- Split stops with a name per position, waypoints, multi-line names with automatic hyphenation
 - Line badges at any stop, outlined at terminal stops if desired
 - Automatic label positions with overlap check
 - Drawing objects (rivers, borders, areas) with multiple, repeatable labels, labels in the centre of areas and arrowhead labels

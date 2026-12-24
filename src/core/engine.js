@@ -54,11 +54,15 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
    Ein Eintrag in line.sections ist die Haltestellen-ID (Hauptstandort) oder "ID#n" (n-ter Zusatzstandort).
    line.dir, line.pass und line.temp gelten je Standort und nutzen dieselbe Kennung; line.via und line.bo je Haltestelle. */
 const sidOf=e=>String(e).split("#")[0], locOf=e=>+String(e).split("#")[1]||0, entryId=(sid,k)=>k?sid+"#"+k:sid;
+/* Mehrere Positionen: "ID#a#b". Version 1.2 liest davon nur die erste. */
+const locsOf=e=>{const a=String(e).split("#").slice(1).map(Number);return a.length?a:[0]};
+const joinLocs=(sid,a)=>a.length>1?sid+"#"+a.join("#"):entryId(sid,a[0]);
+const posName=(s,k)=>(k&&((s.alt||[])[k-1]||{}).name)||s.name;
 const ATTR=["dir","pass","temp"];
 /* Nummeriert die Standorte einer Haltestelle in einer Linie um (map: alte Nummer -> neue Nummer) und zieht die Eigenschaften mit */
 function remapLoc(l,sid,map){
-  const before=new Set(l.sections.flat().filter(e=>sidOf(e)===sid).map(locOf));
-  l.sections=l.sections.map(c=>c.map(e=>sidOf(e)===sid?entryId(sid,map(locOf(e))):e));
+  const before=new Set(l.sections.flat().filter(e=>sidOf(e)===sid).flatMap(locsOf));
+  l.sections=l.sections.map(c=>c.map(e=>sidOf(e)===sid?joinLocs(sid,[...new Set(locsOf(e).map(map))]):e));
   ATTR.forEach(a=>{const o=l[a];if(!o)return;const val={}, moved={};
     Object.keys(o).filter(q=>sidOf(q)===sid).forEach(q=>{val[locOf(q)]=o[q];delete o[q]});
     const ks=Object.keys(val).map(Number).sort((x,y)=>(map(x)===x?0:1)-(map(y)===y?0:1)); // unveränderte Standorte haben Vorrang
@@ -80,23 +84,23 @@ function migrate(P){
   });
   return P;
 }
-export{sidOf,locOf,entryId,remapLoc,migrate};
+export{locsOf,joinLocs,posName,sidOf,locOf,entryId,remapLoc,migrate};
 
 /* ---------- Geometrie ---------- */
 /* Verlauf zwischen zwei Rasterpunkten. Standard: gerader Anteil auf beide Enden verteilt, dazwischen die Schräge (45°).
    f: bei ungerader Aufteilung wandert der größere Teil an das andere Ende (bei m="rect": Richtung des Knicks).
    m="rect": stattdessen eine rechtwinklige Verbindung (90°). */
-function route(a,b,f,m){
+function route(a,b,f,m,kn){
   const dx=b.x-a.x, dy=b.y-a.y, ax=Math.abs(dx), ay=Math.abs(dy);
   if(!ax||!ay) return [a,b];
   if(m==="rect") return [a,f?{x:a.x,y:b.y}:{x:b.x,y:a.y},b];
   if(ax===ay) return [a,b];
-  const d=Math.min(ax,ay), sx=Math.sign(dx), sy=Math.sign(dy), n=Math.abs(ax-ay), n1=f?Math.floor(n/2):Math.ceil(n/2);
+  const d=Math.min(ax,ay), sx=Math.sign(dx), sy=Math.sign(dy), n=Math.abs(ax-ay), n1=kn==null?(f?Math.floor(n/2):Math.ceil(n/2)):Math.max(0,Math.min(n,kn)); // kn: gerade Kästchen vor der Schräge
   const hz=ax>ay, p1={x:a.x+(hz?sx*n1:0),y:a.y+(hz?0:sy*n1)}, p2={x:p1.x+sx*d,y:p1.y+sy*d};
   return n1===0?[a,p2,b]:(p2.x===b.x&&p2.y===b.y?[a,p1,b]:[a,p1,p2,b]);
 }
 const ek=(a,b)=>a.id<b.id?a.id+"|"+b.id:b.id+"|"+a.id;
-const edge=(a,b)=>{const k=ek(a,b),f=(S.flip||{})[k],m=(S.mode||{})[k];return a.id<=b.id?route(a,b,f,m):route(b,a,f,m).reverse()};
+const edge=(a,b)=>{const k=ek(a,b),f=(S.flip||{})[k],m=(S.mode||{})[k];const kn=(S.kink||{})[k];return a.id<=b.id?route(a,b,f,m,kn):route(b,a,f,m,kn).reverse()};
 function fillet(a,v,b){
   const l1=Math.hypot(v.x-a.x,v.y-a.y), l2=Math.hypot(b.x-v.x,b.y-v.y);
   if(!v.r||l1<.5||l2<.5) return `L${v.x} ${v.y}`;
@@ -117,47 +121,51 @@ function pathD(V,closed){
 /* Berechnet alle Linienpfade mit Spurversatz und sammelt die Daten für die Haltestellensymbole */
 let BC={k:"",B:null};
 function build(ui){ // Ergebnis zwischenspeichern, solange sich Haltestellen, Linien und Kantenwahl nicht ändern
-  const k=(ui?1:0)+JSON.stringify([S.stops,S.lines,S.design.cats,S.flip,S.mode,S.order,S.lanes,S.laneMax,S.str]);
+  const k=(ui?1:0)+JSON.stringify([S.stops,S.lines,S.design.cats,S.flip,S.kink,S.mode,S.order,S.lanes,S.laneMax,S.str]);
   if(BC.k===k) return BC.B;
   const B=build0(ui); BC={k,B}; return B;
 }
 function build0(ui){
-  const gap=Math.max(...S.design.cats.map(c=>c.w))+3, paths=[], used=new Set(), I={}, hits={}, lanes={}, hl=[], sl=[], ends={}, passN=new Set(), secs=[];
-  const eff=(l,si)=>{ // eigene Halte; bei „folgt Linie“ werden Zwischenhalte der Referenzlinie als Durchfahrt ergänzt
+  const gap=Math.max(...S.design.cats.map(c=>c.w))+3, paths=[], used=new Set(), I={}, hits={}, lanes={}, hl=[], sl=[], ends={}, endN={}, passN=new Set(), secs=[];
+  const pick=(e,v)=>{const a=locsOf(e);return a[Math.min(v,a.length-1)]};
+  const eff=(l,si,v)=>{ // eigene Halte; bei „folgt Linie“ werden Zwischenhalte der Referenzlinie als Durchfahrt ergänzt
     const own=l.sections[si], R=(l.follow||{})[si]&&line(l.follow[si]), out=[];
     own.forEach((en,k)=>{
-      const id=sidOf(en); out.push({id,loc:locOf(en)});
+      const id=sidOf(en); out.push({id,loc:pick(en,v)});
       if(!R||own[k+1]==null) return;
       const nx=sidOf(own[k+1]);
       for(const sc of R.sections){const ids=sc.map(sidOf),a=ids.indexOf(id),b=ids.indexOf(nx);
-        if(a>=0&&b>=0&&Math.abs(a-b)>1){(a<b?sc.slice(a+1,b):sc.slice(b+1,a).reverse()).forEach(x=>out.push({id:sidOf(x),auto:1,loc:locOf(x)}));break}}
+        if(a>=0&&b>=0&&Math.abs(a-b)>1){(a<b?sc.slice(a+1,b):sc.slice(b+1,a).reverse()).forEach(x=>out.push({id:sidOf(x),auto:1,loc:pick(x,v)}));break}}
     });
     return out;
   };
-  const sts=(l,si)=>eff(l,si).map(e=>{const s=stop(e.id);if(!s)return;const ns=nodes(s),nd=ns[e.loc]||ns[0];return (e.auto||nd.wp)?{...nd,auto:1}:nd}).filter(n=>n&&n.x!=null);
+  const sts=(l,si,v)=>eff(l,si,v).map(e=>{const s=stop(e.id);if(!s)return;const ns=nodes(s),nd=ns[e.loc]||ns[0];return (e.auto||nd.wp)?{...nd,auto:1}:nd}).filter(n=>n&&n.x!=null);
   const cyc=(l,si,st)=>l.closed&&si===0&&st.length>2, sgn=Math.sign, cr=(a,b)=>a.x*b.y-a.y*b.x;
   /* 1. Jede Strecke in Rasterschritte zerlegen */
   S.lines.forEach((l,li)=>l.sections.forEach((_,si)=>{
     if(ui&&l.hidden) return; // ausgeblendete Linien (nur im Editor)
-    const st=sts(l,si); if(st.length<2) return; st.forEach(n=>used.add(n.sid));
+    const R=(l.follow||{})[si]&&line(l.follow[si]), nv=Math.max(1,...[...l.sections[si],...(R?R.sections.flat():[])].map(e=>locsOf(e).length)), seen=new Set();
+    for(let v=0;v<nv;v++){
+    const st=sts(l,si,v), sig=st.map(n=>n.id+(n.auto?"a":"")).join(); if(st.length<2||seen.has(sig)) continue; seen.add(sig); st.forEach(n=>used.add(n.sid));
     const cy=cyc(l,si,st), n=cy?st.length:st.length-1, gp=[], at=[], ekeys=[], efws=[];
     for(let i=0;i<n;i++){
       const a=st[i], b=st[(i+1)%st.length], r=edge(a,b);
       const hk=ek(a,b), rc=(S.mode||{})[hk]==="rect", hx=Math.abs(a.x-b.x), hy=Math.abs(a.y-b.y);
-      hits[hk]={p:r.map(p=>p.x*G+","+p.y*G).join(" "),cp:(a.id<b.id?r:[...r].reverse()).map(q=>({x:q.x*G,y:q.y*G})),diag:!!(hx&&hy),rect:rc,flipOk:!!(hx&&hy)&&(rc||(hx!==hy&&Math.abs(hx-hy)%2===1))};
+      hits[hk]={p:r.map(p=>p.x*G+","+p.y*G).join(" "),cp:(a.id<b.id?r:[...r].reverse()).map(q=>({x:q.x*G,y:q.y*G})),diag:!!(hx&&hy),rect:rc,kn:hx&&hy&&!rc?Math.abs(hx-hy):0,kn1:Math.max(0,Math.min(Math.abs(hx-hy),(S.kink||{})[hk]??Math[(S.flip||{})[hk]?"floor":"ceil"](Math.abs(hx-hy)/2))),flipOk:!!(hx&&hy)&&(rc||(hx!==hy&&Math.abs(hx-hy)%2===1))};
       const stp=[r[0]];
       for(let k=1;k<r.length;k++){const p=r[k-1],q=r[k],m=Math.max(Math.abs(q.x-p.x),Math.abs(q.y-p.y));for(let t=1;t<=m;t++)stp.push({x:p.x+(q.x-p.x)*t/m,y:p.y+(q.y-p.y)*t/m})}
       stp.forEach((pt,k)=>{const L=gp[gp.length-1];if(!(L&&L.x===pt.x&&L.y===pt.y)){gp.push(pt);at.push(null);if(gp.length>1){ekeys.push(ek(a,b));efws.push(a.id<b.id?1:-1)}}if(k===0)at[gp.length-1]=a;if(k===stp.length-1)at[gp.length-1]=b});
     }
     if(cy){gp.pop();at.pop()}
-    if(gp.length<2) return;
+    if(gp.length<2) continue;
     const N=gp.length, M=cy?N:N-1, dirs=[];
     for(let j=0;j<M;j++){const p=gp[j],q=gp[(j+1)%N];dirs.push({x:sgn(q.x-p.x),y:sgn(q.y-p.y)})}
     const cat=catOf(l,si); secs.push({l,li,si,cy,gp,at,dirs,N,M,w:cat.w,cat,ekeys,efws});
     // direkt aufeinanderfolgende Standorte derselben Haltestelle zählen als ein Halt
     const cnt=id=>l.sections.reduce((t,c)=>t+c.filter((x,i)=>sidOf(x)===id&&!(i&&sidOf(c[i-1])===id)).length,0);
     if(!cy){const q=secs[secs.length-1];[st[0],st[st.length-1]].forEach((nd,k)=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.id]&&!nd.auto)q["e"+k]=1})}
-    if(!cy)[st[0],st[st.length-1]].forEach(nd=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.id]){const e=ends[nd.sid]=ends[nd.sid]||[];if(!e.includes(l))e.push(l)}});
+    if(!cy)[st[0],st[st.length-1]].forEach(nd=>{if(cnt(nd.sid)===1&&!nd.wp&&!(l.pass||{})[nd.id]){const e=ends[nd.sid]=ends[nd.sid]||[];if(!e.includes(l))e.push(l);const m=endN[nd.id]=endN[nd.id]||[];if(!m.includes(l))m.push(l)}});
+    }
   }));
   /* 2. Spuren je Rasterschritt: alle Linien, die denselben Schritt nutzen, laufen nebeneinander */
   const use={}, fz=new Set(); // fz: Rasterschritte, die auf Wunsch (S.str) geradlinig bleiben, ohne Abweichungsgrenze
@@ -288,20 +296,37 @@ function build0(ui){
   secs.forEach(sec=>sec.V.forEach(p=>{if(p.ck)mx[p.ck]=Math.max(mx[p.ck]===undefined?-1e9:mx[p.ck],p.inn)}));
   secs.forEach(sec=>{
     sec.V.forEach(p=>{if(p.ck)p.r=Math.max(3,p.rin+mx[p.ck]-p.inn)});
-    if(sec.V.length>1) paths.push({d:pathD(sec.V,sec.cy&&sec.V.length>2),color:sec.l.color,w:sec.w,dash:sec.cat.dash,lid:sec.l.id});
+    if(sec.V.length>1) paths.push({d:pathD(sec.V,sec.cy&&sec.V.length>2),color:sec.l.color,w:sec.w,dash:sec.cat.dash,style:sec.cat.style,c2:sec.cat.c2,lid:sec.l.id});
   });
-  return{paths,I,ends,lanes,est,use,off,asts,astOf,hl,sl,hits:Object.fromEntries(Object.entries(hits).map(([k,h])=>[k,{...h,m:h.diag||(lanes[k]||[]).length>1?0:1}])),used,hid:S.lines.some(l=>l.hidden),pass:passN,thru:new Set([...passN].filter(i=>!I[i]))};
+  return{paths,I,ends,endN,lanes,est,use,off,asts,astOf,hl,sl,hits:Object.fromEntries(Object.entries(hits).map(([k,h])=>[k,{...h,m:h.diag||(lanes[k]||[]).length>1?0:1}])),used,hid:S.lines.some(l=>l.hidden),pass:passN,thru:new Set([...passN].filter(i=>!I[i]))};
 }
 
 /* ---------- Zeichnen ---------- */
+/* Linienaufbau je Kategorie. Liefert Ebenen von unten nach oben; alles bleibt innerhalb der Stärke w. */
+const mix=(a,b,p)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-p)+parseInt(b.substr(i,2),16)*p).toString(16).padStart(2,"0")).join("");
+const full=c=>c.length===4?"#"+[...c.slice(1)].map(x=>x+x).join(""):c;
+const lum=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000};
+function strokes(d,{color,w,style,c2,dash},da){
+  const col=full(color), cap=dash==="dash"?"butt":"round";
+  const P=(c,wd,arr=da,cp=cap,off=0)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round" stroke-linecap="${cp}"${arr?` stroke-dasharray="${arr}"`:""}${off?` stroke-dashoffset="${off}"`:""}/>`;
+  if(style==="hollow"){const e=Math.max(1,w*.25), [on,gap]=(da||"").split(" ").map(Number);
+    return [P(col,w), dash==="dash"&&on>2*e?P("#fff",w-2*e,`${on-2*e} ${gap+2*e}`,cap,-e):P("#fff",w-2*e)]}
+  if(style==="edged") return [P(mix(col,lum(col)<60?"#ffffff":"#000000",.45),w), P(col,w-2*Math.max(1,w*.2))];
+  if(style==="center") return [P(col,w), P("#fff",Math.max(1,w*.22))];
+  if(style==="two"){const [on,gap]=(da||"").split(" ").map(Number);
+    return [P(col,w), da?P(c2||"#ffffff",w,`${on} ${on+2*gap}`):P(c2||"#ffffff",w,`${w*2} ${w*2}`,"butt")]}
+  if(style==="pale") return [P(mix(col,"#ffffff",.55),w)];
+  return [P(col,w)];
+}
+export{strokes};
 const ts=(t,col)=>`font-family="${ff(t.font)}" font-size="${t.size}" fill="${col||t.color}" font-weight="${t.b?700:400}" font-style="${t.i?"italic":"normal"}" text-decoration="${t.u?"underline":"none"}"`;
 const ink=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000>150?"#111":"#fff"};
 function tri(p,u,dir,k,col){
   const a=Math.atan2(u.y,u.x)*180/Math.PI+(dir<0?180:0);
   return `<path d="M${k} 0L${-k*.7} ${-k*.85}L${-k*.7} ${k*.85}Z" transform="translate(${p.x} ${p.y}) rotate(${a})" fill="${col}"/>`;
 }
-function stopSvg(n,ui,ends,lab){
-  const q=info[n.id], c={x:n.x*G,y:n.y*G}, sp=SP(), s=stop(n.sid), gl=Math.max(...S.design.cats.map(c=>c.w))+3;
+function stopSvg(n,ui,lab){
+  const q=info[n.id], c={x:n.x*G,y:n.y*G}, sp=SP(), b0=stop(n.sid), ow=lab&&lab.own, s=ow?{...b0,name:ow.name,label:ow.label||b0.label,ld:ow.ld??b0.ld,badges:[]}:b0, gl=Math.max(...S.design.cats.map(c=>c.w))+3;
   const SZ=({s:[5,0],m:[7,2],l:[10,5]})[sp.size]||[7,2];
   let R=SZ[0]+sp.bw, half=0, mid=c, a={x:0,y:1}, pos=[], box=null;
   if(q){
@@ -342,9 +367,9 @@ function stopSvg(n,ui,ends,lab){
     else fl.forEach(e=>o+=tri(at(e),e.x.u,dr(e),k,line(e.x.id).color));
   }
   if(lab){
-    const t0=S.design.tpl[ends[n.sid]?"end":"stop"], tp={...t0,b:(t0.b||s.bold)?1:0};
+    const t0=S.design.tpl[lab.ends.length?"end":"stop"], tp={...t0,b:(t0.b||s.bold)?1:0};
     const d=DIRS[s.label||"E"], L=Math.hypot(d[0],d[1]), dd={x:d[0]/L,y:d[1]/L}, ew=d[1]===0&&d[0]!==0, ax=d[0]>0?"start":d[0]<0?"end":"middle";
-    const el=sortLines([...(ends[n.sid]||[]),...(s.badges||[]).map(line).filter(l=>l&&!(ends[n.sid]||[]).includes(l))]), fs=TP("badge").size, bh=fs+7, bw=l=>Math.max(bh*1.4,l.name.length*fs*.62+10), per=S.bpr||6, rows=[];
+    const el=sortLines([...lab.ends,...(s.badges||[]).map(line).filter(l=>l&&!lab.ends.includes(l))]), fs=TP("badge").size, bh=fs+7, bw=l=>Math.max(bh*1.4,l.name.length*fs*.62+10), per=S.bpr||6, rows=[];
     for(let i=0;i<el.length;i+=per) rows.push(el.slice(i,i+per));
     const bB=rows.length?rows.length*(bh+3)-3:0, nl=brk(s.name).length, nh=tp.size*1.2*nl;
     const base=box?Math.min((box.x1-box.x0)/2/(Math.abs(dd.x)||1e-6),(box.y1-box.y0)/2/(Math.abs(dd.y)||1e-6)):R+Math.abs(dd.x*a.x+dd.y*a.y)*half;
@@ -357,10 +382,10 @@ function stopSvg(n,ui,ends,lab){
       else if(S.bCenter){ty=mid.y+H/2-nh/2;by=ty-nh/2-2-bB}
     }
     if(S.nameBg>0&&(s.nb===1||(s.nb==null&&S.nameBgAll!==0))){ // halbtransparente Hinterlegung des Namens (Stärke global, Anwendung je Haltestelle)
-      const nm=brk(s.name), lh=tp.size*1.2, w=Math.max(...nm.map(t=>tw(t,tp)))+(FN[s.id]?tp.size*.5:0), px=3, py=2, x0=ax==="start"?tx:ax==="end"?tx-w:tx-w/2, hh=(nm.length-1)*lh+tp.size*1.15;
+      const nm=brk(s.name), lh=tp.size*1.2, w=Math.max(...nm.map(t=>tw(t,tp)))+(!ow&&FN[s.id]?tp.size*.5:0), px=3, py=2, x0=ax==="start"?tx:ax==="end"?tx-w:tx-w/2, hh=(nm.length-1)*lh+tp.size*1.15;
       NB.push(`<rect x="${x0-px}" y="${ty-hh/2-py}" width="${w+2*px}" height="${hh+2*py}" rx="2" fill="#fff" fill-opacity="${S.nameBg/100}" pointer-events="none"/>`);
     }
-    o+=mlines(tx,ty,brk(s.name),tp.size*1.2,`text-anchor="${ax}" dominant-baseline="middle" ${ts(tp)}`,FN[s.id]?`<tspan dy="-0.5em" font-size="${Math.round(tp.size*.7)}">${FN[s.id]}</tspan>`:"");
+    o+=mlines(tx,ty,brk(s.name),tp.size*1.2,`text-anchor="${ax}" dominant-baseline="middle" ${ts(tp)}`,!ow&&FN[s.id]?`<tspan dy="-0.5em" font-size="${Math.round(tp.size*.7)}">${FN[s.id]}</tspan>`:"");
     rows.forEach((rw,ri)=>{
       const tot=rw.reduce((t,l)=>t+bw(l)+3,-3), y=by+ri*(bh+3);
       let bx=ax==="start"?tx:ax==="end"?tx-tot:tx-tot/2;
@@ -371,7 +396,7 @@ function stopSvg(n,ui,ends,lab){
 }
 function routeTxt(l){
   if(l.route) return l.route;
-  const nm=e=>((stop(sidOf(e))||{}).name||"").replace(/\n/g," ");
+  const nm=e=>{const s=stop(sidOf(e));return s?[...new Set(locsOf(e).map(k=>posName(s,k).replace(/\n/g," ")))].join(" / "):""};
   return l.sections.filter(c=>c.length>1).map((c,i)=>{const v=c.slice(1,-1).filter(x=>(l.via||{})[sidOf(x)]).map(nm).filter((n,j,a)=>n!==a[j-1]),rg=i===0&&l.closed;return [nm(c[0]),...v,...(rg?[]:[nm(c[c.length-1])])].join(" – ")+(rg?" (Ringlinie)":"")}).join("; ");
 }
 const dashOf=d=>d==="dash"?"14 9":d==="dot"?"1 10":"";
@@ -443,6 +468,7 @@ function extras(){
     const x=S.legend.x*G; let y=S.legend.y*G;
     o+=head(x,y,LT("legend"),tr.legend); y+=T2.size*1.8;
     [...S.design.cats].sort((a,b)=>b.w-a.w).forEach(c=>{
+      if(c.style)o+=strokes(`M${x} ${y+9}h40`,{...c,color:"#444444"},c.dash==="dot"?"1 9":c.dash?"12 8":"").join("")+tx(TT,x+54,y,c.name);else
       o+=`<path d="M${x} ${y+9}h40" stroke="#444" stroke-width="${c.w}" fill="none"${c.dash?` stroke-dasharray="${c.dash==="dot"?"1 9":"12 8"}"`:""}${c.dash==="dot"?' stroke-linecap="round"':""}/>`+tx(TT,x+54,y,c.name);
       y+=Math.max(26,c.w+14);
     });
@@ -491,10 +517,14 @@ function svgMarkup(ui){
   out+=imgSvg(ui,0);out+=objSvg(ui);
   if(ui&&hl&&hl.l)B.paths.filter(p=>p.lid===hl.l).forEach(p=>out+=`<path d="${p.d}" fill="none" stroke="#ffc400" stroke-opacity=".55" stroke-width="${p.w+14}" stroke-linecap="round" stroke-linejoin="round"/>`);
   const zl=id=>(line(id)||{}).z||0, PP=[...B.paths].sort((x,y)=>zl(x.lid)-zl(y.lid)); // Ebene je Linie (stabil: Standard = Reihenfolge der Linien)
-  const pth=(p,ol)=>{const dd=p.dash==="dash"?"14 9":p.dash==="dot"?"1 10":"";
-    return `<path d="${p.d}" fill="none" stroke="${ol?"#fff":p.color}" stroke-width="${p.w+(ol?4:0)}" stroke-linejoin="round" stroke-linecap="${p.dash==="dash"?"butt":"round"}"${dd?` stroke-dasharray="${dd}"`:""}/>`};
-  if(S.lineOutline) PP.forEach(p=>{out+=pth(p,1)+pth(p,0)}); // jede Linie mit eigenem weißen Rahmen: oben liegende Linien trennen sich sichtbar von den unteren
-  else [1,0].forEach(ol=>PP.forEach(p=>{out+=pth(p,ol)})); // wie bisher: erst alle Umrandungen, dann alle Linien
+  const lay=p=>strokes(p.d,p,dashOf(p.dash));
+  const pth=(p,ol)=>{const dd=dashOf(p.dash);
+    if(!ol) return lay(p).join("");
+    return `<path d="${p.d}" fill="none" stroke="#fff" stroke-width="${p.w+4}" stroke-linejoin="round" stroke-linecap="${p.dash==="dash"?"butt":"round"}"${dd?` stroke-dasharray="${dd}"`:""}/>`};
+  const merged=(own,ol)=>{const L=own.map(lay);let r=ol?own.map(q=>pth(q,1)).join(""):"";for(let i=0;i<2;i++)r+=L.map(x=>x[i]||"").join("");return r};
+  if(S.lineOutline){const split=id=>((line(id)||{}).sections||[]).flat().some(e=>locsOf(e).length>1)||PP.some(q=>q.lid===id&&q.style);
+    PP.forEach((p,i)=>{if(!split(p.lid)){out+=pth(p,1)+pth(p,0);return} if(PP.findIndex(q=>q.lid===p.lid)!==i)return; const own=PP.filter(q=>q.lid===p.lid);out+=merged(own,1)})} // jede Linie mit eigenem weißen Rahmen: oben liegende Linien trennen sich sichtbar von den unteren
+  else{PP.forEach(p=>{out+=pth(p,1)});PP.forEach((p,i)=>{if(!PP.some(q=>q.lid===p.lid&&q.style))out+=pth(p,0);else if(PP.findIndex(q=>q.lid===p.lid)===i)out+=merged(PP.filter(q=>q.lid===p.lid),0)})} // wie bisher: erst alle Umrandungen, dann alle Linien
   out+=eZig(B);out+=eBadges(B);const gw=Math.max(...S.design.cats.map(c=>c.w))+3;
   if(ui) B.hl.forEach(h=>out+=`<polyline data-e="${h.e}~${esc(h.a)}"${B.hits[h.e]&&B.hits[h.e].m?' data-m="1"':''} points="${h.p}" fill="none" stroke="transparent" stroke-width="${Math.max(14,h.w+8)}" stroke-linejoin="round" stroke-linecap="round" style="cursor:pointer"/>`);
   const sp=SP();
@@ -502,9 +532,12 @@ function svgMarkup(ui){
     for(let i=1;i<ns.length;i++){if(B.hits[ek(ns[i-1],ns[i])])continue; // Linie fährt direkt zwischen den Standorten
       const r=route(ns[i-1],ns[i]).map((p,j,ar)=>({x:p.x*G,y:p.y*G,r:j&&j<ar.length-1?RAD:0}));out+=`<path d="${pathD(r,false)}" fill="none" stroke="${sp.cc}" stroke-width="${sp.cw}" stroke-linejoin="round"/>`}});
   let sg=""; NB=[];
-  S.stops.forEach(s=>nodes(s).filter(n=>n.x!=null&&!(ui&&B.hid&&!s.wp&&!B.used.has(s.id))&&(s.wp||!(B.thru.has(n.id)&&!B.I[n.id]))).forEach((n,i)=>{
+  S.stops.forEach(s=>{const own=n=>{const a=n.id!==s.id&&(s.alt||[])[locOf(n.id)-1];return a&&a.name&&a.name.trim()?a:null};let main=false;nodes(s).filter(n=>n.x!=null&&!(ui&&B.hid&&!s.wp&&!B.used.has(s.id))&&(s.wp||!(B.thru.has(n.id)&&!B.I[n.id]))).forEach(n=>{
     if(s.wp){if(ui){const x=n.x*G,y=n.y*G;sg+=`<g data-s="${n.id}" style="cursor:move"><path d="M${x-7} ${y}L${x} ${y-7}L${x+7} ${y}L${x} ${y+7}Z" fill="#fff" stroke="${sel===n.id?"#0f6cbd":"#999"}" stroke-width="2"/></g>`}return}
-    sg+=stopSvg(n,ui,B.ends,i===0)}));
+    const o=own(n);let lab=null;
+    if(o) lab={own:o,ends:B.endN[n.id]||[]};
+    else if(!main){main=true;lab={ends:[...new Set(nodes(s).filter(m=>!own(m)).flatMap(m=>B.endN[m.id]||[]))]}}
+    sg+=stopSvg(n,ui,lab)})});
   out+=NB.join("")+sg; // Namenshinterlegungen liegen unter allen Haltestellen und Beschriftungen
   out+=imgSvg(ui,1);out+=freeSvg(ui)+imgHandles(ui);
   if(ui&&hl&&hl.s){const p=posOf(hl.s);if(p&&p.x!=null)out+=`<circle cx="${p.x*G}" cy="${p.y*G}" r="30" fill="none" stroke="#ffc400" stroke-width="5"><animate attributeName="r" values="14;34;14" dur="1s" repeatCount="2"/></circle>`}
@@ -542,21 +575,33 @@ function laneM(B,ms,l){
   const [ka,kb]=ms.k.split("|").map(z=>z.split(",").map(Number)), s=(Math.sign(kb[0]-ka[0])*ms.dx+Math.sign(kb[1]-ka[1])*ms.dy)>0?1:-1, i=B.use[ms.k].findIndex(e=>e.l===l);
   return i<0?null:s*(i+B.off[ms.k]);
 }
+/* Alle Linien, die auf dem Abschnitt einer Verbindung verlaufen, auch ohne Zwischenhalt */
+const secLines=(B,k)=>{const e=B.est[k],best=e&&runPick(e.a,()=>true);return best?B.use[runGeo(e.a,best).ms.k].map(x=>x.l):[]};
+export{secLines};
 function eBadges(B){
   let o=""; const gap=Math.max(...S.design.cats.map(c=>c.w))+3, bf=TP("badge"), fs=bf.size, bh=fs+7, seen=new Set();
+  /* Badges je ganzem Ast (ebadge) und je Abschnitt zwischen zwei Haltestellen (sbadge) */
+  const items=[];
   Object.entries(S.ebadge||{}).forEach(([key,v])=>{
     const id=astKeyOf(B,key); if(!id||seen.has(id))return; seen.add(id);
-    const A=B.asts[id], T=A.steps, best=runPick(T,()=>true); if(!best)return;
+    items.push({v,T:B.asts[id].steps,inside:(sc,j)=>sc.aid[j]===id});
+  });
+  Object.entries(S.sbadge||{}).forEach(([key,v])=>{
+    const e=B.est[key]; if(!e)return; const ks=new Set(e.a.map(t=>t.k));
+    items.push({v,T:e.a,inside:(sc,j)=>ks.has(sc.steps[j].k)});
+  });
+  items.forEach(({v,T,inside})=>{
+    const best=runPick(T,()=>true); if(!best)return;
     const g=runGeo(T,best), L=B.use[g.ms.k].map(e=>({l:e.l,m:laneM(B,g.ms,e.l)})).sort((x,y)=>x.m-y.m);
     const bw=l=>Math.max(bh*1.4,l.name.length*fs*.62+10), mw=Math.max(...L.map(e=>bw(e.l)))+4;
     const hid=v.hide||[], nG=Math.max(1,Math.min(8,Math.round(v.n||1))), gapC=Math.max(0,+v.gap||0), runKeys=new Set(T.slice(best.a,best.b+1).map(t=>t.k));
     L.forEach(({l},i)=>{
       if(hid.includes(l.id))return;
-      const sc=B.sl.find(e=>e.l===l&&e.aid.includes(id)); if(!sc)return;
+      const sc=B.sl.find(e=>e.l===l&&e.steps.some((_,j)=>inside(e,j))); if(!sc)return;
       /* Jedes Badge läuft auf dem Weg seiner eigenen Linie (Bogenlänge der Rasterschritte), auch über das Astende hinaus; es dreht sich mit dem Verlauf */
       const St=sc.steps, cum=[0]; St.forEach(t=>cum.push(cum[cum.length-1]+Math.hypot(t.q.x-t.p.x,t.q.y-t.p.y)));
       const Lt=cum[cum.length-1]; let ja=-1,jb=-1,xa=Infinity,xb=-1;
-      St.forEach((t,j)=>{if(sc.aid[j]!==id)return;if(j<xa)xa=j;if(j>xb)xb=j;if(runKeys.has(t.k)){if(ja<0)ja=j;jb=j}});
+      St.forEach((t,j)=>{if(!inside(sc,j))return;if(j<xa)xa=j;if(j>xb)xb=j;if(runKeys.has(t.k)){if(ja<0)ja=j;jb=j}});
       if(xb<0)return; if(ja<0){ja=xa;jb=xb}
       const rel=(St[ja].dx===best.dx&&St[ja].dy===best.dy)?1:-1, s0=(cum[ja]+cum[jb+1])/2, A0=cum[xa], A1=cum[xb+1];
       /* Spur: je Schritt um die Spurlage versetzt, an Knicken am Schnittpunkt verbunden */

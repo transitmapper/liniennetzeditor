@@ -1,0 +1,38 @@
+[
+  {
+    "version": "1.3.0",
+    "date": "2026-12-24",
+    "changes": [
+      {
+        "type": "neu",
+        "de": "Mehrere Haltepositionen je Halt, mit eigenen Namen",
+        "en": "Several positions per stop, each with its own name"
+      },
+      {
+        "type": "neu",
+        "de": "Linienbadges auf einzelnen Abschnitten",
+        "en": "Line badges on single sections"
+      },
+      {
+        "type": "neu",
+        "de": "Knickposition schräger Verbindungen verschiebbar",
+        "en": "Movable bend position on diagonal connections"
+      },
+      {
+        "type": "neu",
+        "de": "Neue Linienstile: hohl, konturiert, Mittellinie, zweifarbig, blass",
+        "en": "New line styles: hollow, edged, centre line, two-colour, pale"
+      },
+      {
+        "type": "neu",
+        "de": "Seite mit dem Versionsverlauf",
+        "en": "Version history page"
+      },
+      {
+        "type": "verbessert",
+        "de": "Einheitliche Fluent-Icons mit Tooltips",
+        "en": "Consistent Fluent icons with tooltips"
+      }
+    ]
+  }
+]

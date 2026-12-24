@@ -1,0 +1,26 @@
+content:
+  - name: changelog
+    label: Versionsverlauf
+    type: file
+    path: changelog.json
+    format: json
+    list: true
+    fields:
+      - { name: version, label: Version, type: string, required: true }
+      - { name: date, label: Datum, type: date, required: true }
+      - name: changes
+        label: Änderungen
+        type: object
+        list: true
+        fields:
+          - name: type
+            label: Art
+            type: select
+            required: true
+            options:
+              values:
+                - { value: neu, label: Neu }
+                - { value: verbessert, label: Verbessert }
+                - { value: behoben, label: Behoben }
+          - { name: de, label: Text (Deutsch), type: text, required: true }
+          - { name: en, label: Text (Englisch), type: text, required: true }

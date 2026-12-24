@@ -1,6 +1,6 @@
 import React,{useRef,useEffect} from "react";
 import {FluentProvider,webLightTheme,webDarkTheme,TabList,Tab,Button,Select,Label,Tooltip,Menu,MenuTrigger,MenuPopover,MenuList,MenuItem} from "@fluentui/react-components";
-import {ArrowUndo24Regular,ArrowRedo24Regular,ZoomIn24Regular,ZoomOut24Regular} from "@fluentui/react-icons";
+import {ArrowUndo16Regular,ArrowRedo16Regular,ZoomIn16Regular,ZoomOut16Regular,Circle16Filled,Checkmark16Regular} from "@fluentui/react-icons";
 import {useStore} from "./store.js";
 import Canvas from "./Canvas.jsx";
 import Wizard from "./Wizard.jsx";import {Pop} from "./Pop.jsx";
@@ -57,11 +57,11 @@ export default function App(){
    plan:<Gp t={t("Plan")}><Button onClick={dlg("plan")}>{t("Plan-Einstellungen…")}</Button></Gp>,
    net:<>
     <Gp t={t("Netz")}><Button onClick={dlg("stop")}>{t("Haltestellen…")}</Button><Button onClick={dlg("lines")}>{t("Linien bearbeiten…")}</Button>
-      <div style={{display:"flex",flexDirection:"column"}}><Label size="small">{t("Zum Platzieren wählen")}</Label><Select style={{width:190}} value={sel?sel.split("#")[0]:""} onChange={(_,d)=>setSel(d.value||null)}><option value="">–</option>{sorted.map(x=><option key={x.id} value={x.id}>{x.name}{x.x==null?" "+t("(nicht gesetzt)"):""}</option>)}</Select></div></Gp>
+      <div style={{display:"flex",flexDirection:"column"}}><Label size="small">{t("Zum Platzieren wählen")}</Label><Select style={{width:190}} value={sel?(((S.stops.find(x=>x.id===sidOf(sel))||{}).alt||[])[+sel.split("#")[1]-1]?.name?sel:sidOf(sel)):""} onChange={(_,d)=>setSel(d.value||null)}><option value="">–</option>{sorted.flatMap(x=>[x,...(x.alt||[]).map((a,i)=>a.name?{...a,id:x.id+"#"+(i+1)}:null).filter(Boolean)]).map(x=><option key={x.id} value={x.id}>{x.name}{x.x==null?" "+t("(nicht gesetzt)"):""}</option>)}</Select></div></Gp>
     <Gp t={t("Werkzeuge")}><Button onClick={dlg("check")}>{t("Prüfung…")}</Button><Button onClick={()=>edit(D=>autoLabels(D))}>{t("Labels automatisch")}</Button>
       <Menu><MenuTrigger disableButtonEnhancement><Button>{t("CSV…")}</Button></MenuTrigger><MenuPopover><MenuList><MenuItem onClick={()=>cRef.current.click()}>{t("Importieren")}</MenuItem><MenuItem onClick={()=>csvStops(S)}>{t("Haltestellen exportieren")}</MenuItem><MenuItem onClick={()=>csvLines(S)}>{t("Linien exportieren")}</MenuItem></MenuList></MenuPopover></Menu>
       <Menu><MenuTrigger disableButtonEnhancement><Button>{t("Badges entfernen…")}</Button></MenuTrigger><MenuPopover><MenuList>
-        <MenuItem onClick={()=>{const n=Object.keys(S.ebadge||{}).length;if(confirm(t("Alle Linienbadges auf Verbindungen entfernen ({n} gesetzt)?",{n})))edit(D=>{D.ebadge={}})}}>{t("Alle Linienbadges auf Verbindungen")}</MenuItem>
+        <MenuItem onClick={()=>{const n=Object.keys(S.ebadge||{}).length+Object.keys(S.sbadge||{}).length;if(confirm(t("Alle Linienbadges auf Verbindungen entfernen ({n} gesetzt)?",{n})))edit(D=>{D.ebadge={};delete D.sbadge})}}>{t("Alle Linienbadges auf Verbindungen")}</MenuItem>
         <MenuItem onClick={()=>{const n=S.stops.filter(x=>(x.badges||[]).length).length;if(confirm(t("Alle zusätzlich gesetzten Linienbadges an Haltestellen entfernen ({n} Haltestellen)?",{n})))edit(D=>{D.stops.forEach(x=>{delete x.badges})})}}>{t("Alle Linienbadges an Haltestellen")}</MenuItem></MenuList></MenuPopover></Menu></Gp></>,
    draw:<DrawPanel/>,
    design:<>
@@ -73,14 +73,14 @@ export default function App(){
       <TabList selectedValue={tab} onTabSelect={(_,d)=>setTab(d.value)}>{[["start","Start"],["plan","Plan"],["net","Netz"],["draw","Zeichnen"],["design","Entwurf"]].map(([k,n])=><Tab key={k} value={k}>{t(n)}</Tab>)}</TabList><span style={{flex:1}}/>
       <Button appearance="subtle" onClick={dlg("info")}>Info</Button>
       <Button appearance="subtle" onClick={()=>st.setLang(st.lang==="en"?"de":"en")}>{st.lang==="en"?"Deutsch":"English"}</Button>
-      <Tooltip content={t("Rückgängig (Strg+Z)")} relationship="label"><Button appearance="subtle" icon={<ArrowUndo24Regular/>} disabled={!st.past.length} onClick={st.undo}/></Tooltip>
-      <Tooltip content={t("Wiederholen (Strg+Y)")} relationship="label"><Button appearance="subtle" icon={<ArrowRedo24Regular/>} disabled={!st.future.length} onClick={st.redo}/></Tooltip>
-      <Button appearance="subtle" icon={<ZoomOut24Regular/>} onClick={()=>st.setZoom(st.zoom-.2)}/><span>{Math.round(st.zoom*100)} %</span><Button appearance="subtle" icon={<ZoomIn24Regular/>} onClick={()=>st.setZoom(st.zoom+.2)}/></div>
+      <Tooltip content={t("Rückgängig (Strg+Z)")} relationship="label"><Button appearance="subtle" icon={<ArrowUndo16Regular/>} disabled={!st.past.length} onClick={st.undo}/></Tooltip>
+      <Tooltip content={t("Wiederholen (Strg+Y)")} relationship="label"><Button appearance="subtle" icon={<ArrowRedo16Regular/>} disabled={!st.future.length} onClick={st.redo}/></Tooltip>
+      <Tooltip content={t("Verkleinern")} relationship="label"><Button appearance="subtle" icon={<ZoomOut16Regular/>} onClick={()=>st.setZoom(st.zoom-.2)}/></Tooltip><span>{Math.round(st.zoom*100)} %</span><Tooltip content={t("Vergrößern")} relationship="label"><Button appearance="subtle" icon={<ZoomIn16Regular/>} onClick={()=>st.setZoom(st.zoom+.2)}/></Tooltip></div>
     <div style={{display:"flex",padding:"8px 0",overflowX:"auto",borderTop:"1px solid var(--colorNeutralStroke2)",borderBottom:"1px solid var(--colorNeutralStroke2)",minHeight:72}}>{panels[tab]}</div>
     <Canvas/>
-    <div style={{padding:"3px 12px",fontSize:12,opacity:.8,borderTop:"1px solid var(--colorNeutralStroke2)",display:"flex",gap:14}}><a href={siteUrl("impressum.html")} target="_blank" rel="noreferrer">{t("Impressum")}</a><a href={siteUrl("datenschutz.html")} target="_blank" rel="noreferrer">{t("Datenschutz")}</a><a href="#" onClick={e=>{e.preventDefault();set({dlg:"info"})}}>Info</a><span style={{flex:1}}/>{canFS&&<span>{st.fh?(st.dirty?t("● ungespeicherte Änderungen"):t("✓ gespeichert: {name}",{name:st.fh.name})):(st.dirty?t("● noch nicht gespeichert"):"")}</span>}<span>Version 1.2</span></div>
+    <div style={{padding:"3px 12px",fontSize:12,opacity:.8,borderTop:"1px solid var(--colorNeutralStroke2)",display:"flex",gap:14}}><a href={siteUrl("impressum.html")} target="_blank" rel="noreferrer">{t("Impressum")}</a><a href={siteUrl("datenschutz.html")} target="_blank" rel="noreferrer">{t("Datenschutz")}</a><a href="#" onClick={e=>{e.preventDefault();set({dlg:"info"})}}>Info</a><span style={{flex:1}}/>{canFS&&(st.fh||st.dirty)&&<span style={{display:"inline-flex",alignItems:"center",gap:4}}>{st.dirty?<Circle16Filled/>:<Checkmark16Regular/>}{st.dirty?(st.fh?t("ungespeicherte Änderungen"):t("noch nicht gespeichert")):t("gespeichert: {name}",{name:st.fh.name})}</span>}<a href={siteUrl(st.lang==="en"?"en/changelog/":"changelog/")} target="_blank" rel="noreferrer">Version {__APP_VERSION__}</a></div>
     <Shell open={st.dlg==="info"} title={t("Liniennetz-Editor · Info")}>
-      <p>{t("Version 1.2. Editor für Liniennetzpläne im Browser. Alle Daten bleiben auf deinem Rechner.")}</p>
+      <p>{t("Version {v}. Editor für Liniennetzpläne im Browser. Alle Daten bleiben auf deinem Rechner.",{v:__APP_VERSION__})}</p>
       <p><b>{t("Sprache:")}</b> {t("Der Editor ist auf Deutsch und Englisch verfügbar, umschaltbar oben rechts. Die Sprache des Plans (Legende, Standardnamen) legst du je Plan unter „Plan-Einstellungen“ fest.")}</p>
       <p><b>{t("Fehler gefunden oder eine Idee?")}</b> {t("Bitte melde sie auf GitHub:")} <a href="https://github.com/transitmapper/liniennetzeditor/issues/new/choose" target="_blank" rel="noreferrer">{t("Fehler melden oder Funktion vorschlagen")}</a>. {t("Hilfreich sind die Schritte zum Nachstellen und möglichst eine Projektdatei oder ein Screenshot (bitte ohne personenbezogene Daten).")}</p>
       <p><b>{t("Hinweis zu KI:")}</b> {t("Dieses Programm wurde mit Unterstützung von KI (Claude von Anthropic) entwickelt und vom Autor geprüft und getestet.")}</p>

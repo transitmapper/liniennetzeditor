@@ -1,11 +1,12 @@
-import {DIRS,newId,PAL,sidOf,locOf,entryId,migrate} from "./core/engine.js";
+import {DIRS,newId,PAL,sidOf,locsOf,joinLocs,migrate} from "./core/engine.js";
 import {t,tr} from "./i18n.js";
 export const dl=(n,mime,d)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([d],{type:mime}));a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 const wOf=(S,s)=>s.name.length*S.design.tpl.stop.size*.58/32+.3;
 const box=(S,s,k)=>{const d=DIRS[k],L=Math.hypot(d[0],d[1]),w=wOf(S,s),cx=s.x+d[0]/L*(.6+(d[0]?w/2:0)),cy=s.y+d[1]/L*(.6+(d[1]?.35:0));return{x0:cx-w/2,x1:cx+w/2,y0:cy-.35,y1:cy+.35}};
 const hit=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0, pt=q=>({x0:q.x-.4,x1:q.x+.4,y0:q.y-.4,y1:q.y+.4});
 const placed=S=>S.stops.filter(s=>!s.wp&&s.x!=null);
-export function overlaps(S){const st=placed(S),bx=st.map(s=>box(S,s,s.label||"E")),r=[];
+const labelled=S=>[...placed(S),...S.stops.filter(s=>!s.wp).flatMap(s=>(s.alt||[]).map((a,i)=>({...a,id:s.id+"#"+(i+1),label:a.label||s.label})).filter(a=>a.name&&a.x!=null))];
+export function overlaps(S){const st=labelled(S),bx=st.map(s=>box(S,s,s.label||"E")),r=[];
   st.forEach((s,i)=>st.forEach((u,j)=>{if(j>i&&hit(bx[i],bx[j]))r.push([s.id,t("{a} und {b}: Beschriftungen überlappen",{a:s.name,b:u.name})]);if(i!==j&&hit(bx[i],pt(u)))r.push([s.id,t("{a}: Beschriftung liegt auf {b}",{a:s.name,b:u.name})])}));return r}
 export function autoLabels(S){
   const st=placed(S),nb={},get=i=>S.stops.find(s=>s.id===i),done=[];
@@ -30,7 +31,7 @@ export function csvIn(S,txt){
 /* Auswahl: markierte Linien samt Haltestellen als Fragment */
 export function exportSel(S,ids){const ls=S.lines.filter(l=>ids.includes(l.id)),u=new Set(ls.flatMap(l=>l.sections.flat().map(sidOf)));
   dl(t("auswahl.json"),"application/json",JSON.stringify({fragment:1,cats:S.design.cats,lines:ls,stops:S.stops.filter(s=>u.has(s.id))},null,1))}
-export function importSel(S,f,dx=0,dy=0){const m={},mk=e=>entryId(m[sidOf(e)]||sidOf(e),locOf(e));migrate(f);
+export function importSel(S,f,dx=0,dy=0){const m={},mk=e=>joinLocs(m[sidOf(e)]||sidOf(e),locsOf(e));migrate(f);
   f.stops.forEach(s=>{const n=newId();m[s.id]=n;const c=JSON.parse(JSON.stringify(s));c.id=n;if(c.x!=null){c.x+=dx;c.y+=dy}(c.alt||[]).forEach(a=>{if(a.x!=null){a.x+=dx;a.y+=dy}});S.stops.push(c)});
   const mapK=o=>o&&Object.fromEntries(Object.entries(o).map(([k,v])=>[mk(k),v]));
   f.cats.forEach(c=>{if(!S.design.cats.some(x=>x.id===c.id))S.design.cats.push(c)});
