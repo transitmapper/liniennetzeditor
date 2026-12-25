@@ -50,5 +50,26 @@
         "en": "Changelog improvements"
       }
     ]
+  },
+  {
+    "version": "1.3.2",
+    "date": "2026-12-25",
+    "changes": [
+      {
+        "type": "verbessert",
+        "de": "Landingpages im Fluent-Design überarbeitet",
+        "en": "Landing pages redesigned in Fluent style"
+      },
+      {
+        "type": "verbessert",
+        "de": "Versionsverlauf mit neuer Zeitleiste, Badges mit Icons und aufklappbaren älteren Versionen",
+        "en": "Changelog with new timeline, icon badges and collapsible older versions"
+      },
+      {
+        "type": "behoben",
+        "de": "Rechtschreibfehler und unklare Sätze auf den Infoseiten korrigiert",
+        "en": "Fixed typos and unclear sentences on the information pages"
+      }
+    ]
   }
 ]
