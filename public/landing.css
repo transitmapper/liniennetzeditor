@@ -12,14 +12,31 @@ a{color:var(--blau)}a:hover{color:var(--blau2)}
 img,svg{max-width:100%}
 
 /* Kopf */
-.kopf{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px clamp(16px,4vw,48px);background:var(--weiss);border-bottom:4px solid var(--rot)}
+.kopf{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:8px clamp(16px,4vw,48px);background:var(--weiss);border-bottom:4px solid var(--rot)}
 .marke{display:flex;align-items:center;gap:10px;color:var(--tinte);text-decoration:none;font:600 18px var(--kopf)}
-.kopf nav{margin-left:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.kopf nav a.text{color:#424242;text-decoration:none;padding:10px 10px 7px;border-bottom:3px solid transparent}
-.kopf nav a.text:hover{background:var(--grund);border-bottom-color:var(--rand);color:var(--tinte)}
-.sprache{display:inline-flex;margin:0 8px;border:1px solid var(--rand);border-radius:4px;overflow:hidden;font-size:14px}
-.sprache a{padding:3px 10px;color:var(--tinte);text-decoration:none}
-.sprache a[aria-current]{background:var(--tint);color:var(--blau2);font-weight:600}
+.haupt{margin-left:auto;display:flex;gap:4px}
+.kopf a.text{color:#424242;text-decoration:none;padding:10px 10px 7px;border-bottom:3px solid transparent}
+.kopf a.text:hover{background:var(--grund);border-bottom-color:var(--rand);color:var(--tinte)}
+.kopf a.text[aria-current]{border-bottom-color:var(--blau);color:var(--tinte);font-weight:600}
+.rechts{display:flex;align-items:center;gap:8px}
+.klappe>summary{list-style:none;cursor:pointer}.klappe>summary::-webkit-details-marker{display:none}
+.sprache{position:relative}.sprache>summary{min-width:0;gap:4px}
+.feld{position:absolute;z-index:20;background:var(--weiss);box-shadow:0 8px 16px rgba(0,0,0,.18);padding:4px}
+.feld a{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:4px;color:var(--tinte);text-decoration:none}
+.feld a:not(.knopf):hover{background:var(--grund)}
+.feld a[hreflang] svg{visibility:hidden}.feld a[hreflang][aria-current] svg{visibility:visible}
+.sprache .feld{right:0;top:calc(100% + 4px);min-width:150px;border-radius:4px;font-size:14px}
+.burger{display:none}.burger>summary{display:flex;padding:4px;border:1px solid var(--rand);border-radius:4px}
+.burger .feld{left:0;right:0;top:100%;padding:8px 16px 16px;border-bottom:1px solid var(--rand)}
+.burger nav,.sprachen{display:flex;flex-direction:column}
+.kopf .burger a.text{padding:10px 12px;border-bottom:0;border-left:3px solid transparent}
+.kopf .burger a.text[aria-current]{border-left-color:var(--blau);background:var(--tint)}
+.sprachen{margin:8px 0;padding:8px 0;border-top:1px solid var(--spur);border-bottom:1px solid var(--spur)}
+.burger .feld a.knopf{justify-content:center;margin-top:8px;min-height:40px}
+@media (max-width:860px){
+  .haupt,.rechts>.sprache,.rechts>.editor{display:none}
+  .burger{display:block}.rechts{margin-left:auto}
+}
 
 /* Schaltflächen */
 .knopf{display:inline-flex;align-items:center;justify-content:center;min-width:96px;min-height:32px;padding:5px 12px;border:1px solid var(--blau);border-radius:4px;background:var(--blau);color:#fff!important;font:600 14px/20px var(--text);text-decoration:none;transition:background .1s}
@@ -90,7 +107,6 @@ img,svg{max-width:100%}
 
 @media (max-width:820px){
   .hero{grid-template-columns:1fr}
-  .kopf nav .text{display:none}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
@@ -98,3 +114,13 @@ img,svg{max-width:100%}
   .netz .h{transform:scale(1)}
   .demo .b{opacity:1}
 }
+
+/* Versions-Badge, Funktionskarten, Überschriften-Icons, Platzhalter */
+.version{display:inline-block;margin-bottom:12px;padding:0 8px;border-radius:10px;background:var(--tint);color:var(--blau2);font:600 12px/20px var(--text)}
+.version[hidden]{display:none}
+.halt>h2 .ic{color:var(--blau);vertical-align:-4px;margin-right:10px}
+.funktionen li{display:flex;gap:10px;align-items:flex-start}
+.funktionen .ic{flex:none;margin-top:3px;color:var(--blau)}
+img.laedt{min-height:200px;background:linear-gradient(90deg,#e6e6e6,#fafafa,#e6e6e6);background-size:200% 100%;animation:welle 3s linear infinite}
+@keyframes welle{from{background-position:200% 0}to{background-position:-200% 0}}
+.netz .fahrt{opacity:0;animation:da 0s 2.6s forwards}@keyframes da{to{opacity:1}}

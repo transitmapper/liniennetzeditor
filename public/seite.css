@@ -42,3 +42,15 @@
 .frage>p{margin:0;padding:0 0 16px 26px}
 .karte button{min-height:32px;padding:5px 12px;border:1px solid var(--rand);border-radius:4px;background:var(--weiss);color:var(--tinte);font:600 14px/20px var(--text);cursor:pointer}
 .karte button:hover{background:var(--grund)}
+/* Inhaltskarte und Blättern */
+.inhalt{margin:20px 0 0;padding:12px 20px;background:var(--weiss);border-radius:8px;box-shadow:var(--schatten)}
+.inhalt summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-weight:600}
+.inhalt summary::-webkit-details-marker{display:none}.inhalt[open] summary .ic{transform:rotate(90deg)}
+.inhalt ul{columns:2 260px;margin:8px 0 0;font-size:14px}.inhalt li{margin:0 0 4px;break-inside:avoid}
+.doc ol.s>li h2 .ic{width:20px;height:20px}
+.doc h2[id],.doc li h2[id]{scroll-margin-top:16px}
+.blaettern{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:32px}
+.blaettern a{display:flex;flex-direction:column;padding:14px 20px;background:var(--weiss);border-radius:8px;box-shadow:var(--schatten);text-decoration:none;font-weight:600;color:var(--tinte)}
+.blaettern a:hover{background:#fafafa;color:var(--blau)}
+.blaettern small{display:flex;align-items:center;gap:6px;color:var(--grau);font-weight:400}
+.blaettern .vor{grid-column:2;align-items:flex-end;text-align:right}

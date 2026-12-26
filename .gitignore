@@ -10,3 +10,4 @@ Thumbs.db
 *.local
 public/changelog/
 public/en/changelog/
+public/version.js
