@@ -66,6 +66,21 @@
         "en": "Changelog with new timeline, icon badges and collapsible older versions"
       },
       {
+        "type": "verbessert",
+        "de": "FAQ mit aufklappbaren Fragen und Themen-Reitern",
+        "en": "FAQ with collapsible questions and topic tabs"
+      },
+      {
+        "type": "verbessert",
+        "de": "Impressum und Datenschutz im neuen Design",
+        "en": "Legal notice and privacy policy in the new design"
+      },
+      {
+        "type": "verbessert",
+        "de": "Sicherheitsrichtlinie aktualisiert",
+        "en": "Security policy updated"
+      },
+      {
         "type": "behoben",
         "de": "Rechtschreibfehler und unklare Sätze auf den Infoseiten korrigiert",
         "en": "Fixed typos and unclear sentences on the information pages"
