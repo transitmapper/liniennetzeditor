@@ -86,5 +86,51 @@
         "en": "Fixed typos and unclear sentences on the information pages"
       }
     ]
+  },
+  {
+    "version": "1.3.3",
+    "date": "2026-12-26",
+    "changes": [
+      {
+        "type": "behoben",
+        "de": "Navigation auf schmalen Bildschirmen über ein Burgermenü erreichbar",
+        "en": "Navigation is now available on narrow screens through a burger menu"
+      },
+      {
+        "type": "verbessert",
+        "de": "Sprachwahl als Menü in der Kopfzeile",
+        "en": "Language selection is now a menu in the header"
+      },
+      {
+        "type": "verbessert",
+        "de": "Aktive Seite in der Kopfzeile hervorgehoben",
+        "en": "Current page is highlighted in the header"
+      },
+      {
+        "type": "verbessert",
+        "de": "Icons in Überschriften und Funktionskarten",
+        "en": "Icons in headings and feature cards"
+      },
+      {
+        "type": "neu",
+        "de": "Inhaltsübersicht und Zurück/Weiter-Karten in den Artikeln",
+        "en": "Table of contents and previous/next cards in articles"
+      },
+      {
+        "type": "neu",
+        "de": "Versionsnummer auf der Startseite",
+        "en": "Version number on the home page"
+      },
+      {
+        "type": "verbessert",
+        "de": "Platzhalter, während Bilder laden",
+        "en": "Placeholders while images are loading"
+      },
+      {
+        "type": "behoben",
+        "de": "Störender schwarzer Punkt in der Animation der Startseite entfernt",
+        "en": "Removed a stray black dot in the home page animation"
+      }
+    ]
   }
 ]
