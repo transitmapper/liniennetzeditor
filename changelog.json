@@ -108,8 +108,8 @@
       },
       {
         "type": "verbessert",
-        "de": "Icons in Überschriften und Funktionskarten",
-        "en": "Icons in headings and feature cards"
+        "de": "Icons in den Funktionskarten",
+        "en": "Icons in the feature cards"
       },
       {
         "type": "neu",
@@ -130,6 +130,46 @@
         "type": "behoben",
         "de": "Störender schwarzer Punkt in der Animation der Startseite entfernt",
         "en": "Removed a stray black dot in the home page animation"
+      },
+      {
+        "type": "neu",
+        "de": "Wechselnde Überschriften auf der Startseite",
+        "en": "Rotating headlines on the home page"
+      },
+      {
+        "type": "neu",
+        "de": "Übersichtsseite „Rechtliches“ für Impressum und Datenschutz",
+        "en": "Overview page for legal notice and privacy policy"
+      },
+      {
+        "type": "neu",
+        "de": "Hinweis vor dem Aufruf externer Seiten",
+        "en": "Notice before opening external websites"
+      },
+      {
+        "type": "verbessert",
+        "de": "Versionsverlauf mit Fußzeile und gleicher Zeitleiste wie auf der Startseite",
+        "en": "Changelog with footer and the same timeline as the home page"
+      },
+      {
+        "type": "verbessert",
+        "de": "Änderungen im Versionsverlauf nach Art sortiert",
+        "en": "Changelog entries sorted by type"
+      },
+      {
+        "type": "verbessert",
+        "de": "Animationen im Fluent-Stil für Menüs und aufklappbare Bereiche",
+        "en": "Fluent-style animations for menus and collapsible sections"
+      },
+      {
+        "type": "verbessert",
+        "de": "Schaltflächen statt Textlinks auf der Startseite",
+        "en": "Buttons instead of text links on the home page"
+      },
+      {
+        "type": "verbessert",
+        "de": "„Auf dieser Seite“ als Linienverlauf gestaltet",
+        "en": "“On this page” redesigned as a line diagram"
       }
     ]
   }
