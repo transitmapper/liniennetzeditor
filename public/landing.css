@@ -124,3 +124,28 @@ img,svg{max-width:100%}
 img.laedt{min-height:200px;background:linear-gradient(90deg,#e6e6e6,#fafafa,#e6e6e6);background-size:200% 100%;animation:welle 3s linear infinite}
 @keyframes welle{from{background-position:200% 0}to{background-position:-200% 0}}
 .netz .fahrt{opacity:0;animation:da 0s 2.6s forwards}@keyframes da{to{opacity:1}}
+
+/* Bewegung nach Fluent-Motion-Tokens */
+:root{--dauer-schnell:150ms;--dauer:200ms;--dauer-sanft:250ms;--brems:cubic-bezier(0,0,0,1);--beschl:cubic-bezier(1,0,1,1);--weich:cubic-bezier(.33,0,.67,1)}
+.knopf,.kopf a.text,.feld a,.burger>summary{transition:background-color .1s var(--weich),border-color .1s var(--weich),color .1s var(--weich)}
+.knopf{gap:6px}
+.klappe::details-content{opacity:0;translate:0 -10px;transition:opacity var(--dauer-schnell) var(--beschl),translate var(--dauer-schnell) var(--beschl),content-visibility var(--dauer-schnell) allow-discrete}
+.klappe[open]::details-content{opacity:1;translate:0;transition:opacity var(--dauer) var(--brems),translate var(--dauer) var(--brems),content-visibility var(--dauer) allow-discrete}
+.frage::details-content,.inhalt::details-content,.zeit::details-content{height:0;overflow:clip;opacity:0;interpolate-size:allow-keywords;transition:height var(--dauer) var(--weich),opacity var(--dauer) var(--weich),content-visibility var(--dauer) allow-discrete}
+.frage[open]::details-content,.inhalt[open]::details-content,.zeit[open]::details-content{height:auto;opacity:1}
+/* wechselnde Überschrift */
+.wechsel{display:grid}
+.wechsel span{grid-area:1/1;opacity:0;translate:0 16px;transition:opacity var(--dauer-sanft) var(--beschl),translate var(--dauer-sanft) var(--beschl)}
+.wechsel span.an{opacity:1;translate:0;transition:opacity .4s var(--brems) var(--dauer-sanft),translate .4s var(--brems) var(--dauer-sanft)}
+.pause{display:inline-flex;margin:-8px 0 16px;padding:6px;border:1px solid var(--rand);border-radius:4px;background:var(--weiss);color:var(--grau);cursor:pointer}
+.pause[hidden]{display:none}.pause .q,.pause.steht .p{display:none}.pause.steht .q{display:block}
+/* Hinweis vor externen Seiten (Fluent Dialog) */
+.hinweis{width:min(440px,calc(100vw - 32px));padding:24px;border:0;border-radius:8px;color:var(--tinte);box-shadow:0 32px 64px rgba(0,0,0,.28)}
+.hinweis::backdrop{background:rgba(0,0,0,.4)}
+.hinweis[open]{animation:auf var(--dauer-sanft) var(--brems)}
+@keyframes auf{from{opacity:0;transform:scale(.85)}}
+.hinweis h2{margin:0 0 8px;font-size:20px}.hinweis p{margin:0 0 12px}.hinweis code{word-break:break-all;font-size:13px}
+.hinweis div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:20px}
+.hinweis button{cursor:pointer}
+.weiter{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.aktionen .pause{margin:0;align-items:center}
