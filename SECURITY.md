@@ -6,7 +6,7 @@ Vielen Dank, dass du dazu beitragen möchtest, den Liniennetz-Editor sicherer zu
 
 Der Liniennetz-Editor ist eine reine Browser-Anwendung (React, mit Vite gebaut und als statische Dateien über GitHub Pages ausgeliefert). Sie hat **kein Backend**, keine Benutzerkonten und überträgt keine Daten an Server. Projekte werden lokal als JSON-Datei gespeichert; zusätzlich nutzt die Anwendung den `localStorage` des Browsers für die Liste zuletzt geöffneter Dateien und zuletzt verwendete Farben.
 
-Zur Veröffentlichung gehören außerdem statische Landingpages (Deutsch und Englisch) ohne Skripte von Dritten.
+Zur Veröffentlichung gehören außerdem statische Landingpages (Deutsch und Englisch).
 
 Sicherheitsrelevant sind daher vor allem:
 

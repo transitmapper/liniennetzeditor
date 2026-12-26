@@ -23,7 +23,22 @@
 .toc{background:var(--weiss);border-radius:8px;box-shadow:var(--schatten);padding:14px 18px 14px 36px;margin:20px 0 0}
 .toc li{margin:0 0 4px}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}
 .doc h2[id]{scroll-margin-top:16px}
-/* FAQ: Frage und Antwort als Karte */
-.doc h2[id^="f"]{font-size:17px;margin:16px 0 0;padding:16px 20px 6px;background:var(--weiss);border:1px solid var(--spur);border-bottom:0;border-radius:8px 8px 0 0}
-.doc h2[id^="f"]+p{margin:0;padding:0 20px 16px;background:var(--weiss);border:1px solid var(--spur);border-top:0;border-radius:0 0 8px 8px}
-.doc h2[id^="f"]:target,.doc h2[id^="f"]:target+p{border-color:var(--blau)}
+/* Reiter (FAQ-Themen, Rechtliches) */
+.reiter{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--spur);margin:20px 0 0}
+.reiter a{padding:10px 10px 7px;border-bottom:3px solid transparent;color:var(--grau);text-decoration:none;white-space:nowrap}
+.reiter a:hover{color:var(--tinte);border-bottom-color:var(--rand)}
+.reiter a[aria-current]{color:var(--tinte);font-weight:600;border-bottom-color:var(--blau)}
+.ic{flex:none}
+.doc h2 .ic{color:var(--blau);vertical-align:-4px;margin-right:10px}
+.karte{background:var(--weiss);border-radius:8px;box-shadow:var(--schatten);padding:4px 20px}
+.gruppe{scroll-margin-top:16px}
+/* FAQ: aufklappbare Fragen */
+.frage{border-bottom:1px solid var(--spur);scroll-margin-top:16px}.frage:last-child{border-bottom:0}
+.frage summary{display:flex;align-items:center;gap:10px;padding:14px 0;cursor:pointer;list-style:none}
+.frage summary::-webkit-details-marker{display:none}
+.frage summary:hover h3{color:var(--blau)}
+.frage h3{margin:0;font:600 16px/1.4 var(--text)}
+.frage .ic{transition:transform .15s}.frage[open] .ic{transform:rotate(90deg)}
+.frage>p{margin:0;padding:0 0 16px 26px}
+.karte button{min-height:32px;padding:5px 12px;border:1px solid var(--rand);border-radius:4px;background:var(--weiss);color:var(--tinte);font:600 14px/20px var(--text);cursor:pointer}
+.karte button:hover{background:var(--grund)}
