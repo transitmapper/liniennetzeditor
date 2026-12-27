@@ -51,14 +51,13 @@ img,svg{max-width:100%}
 .hero .aktionen{display:flex;flex-wrap:wrap;gap:12px}
 .hero small{display:block;margin-top:22px;color:var(--grau)}
 .netz{width:100%;height:auto}
-.netz .l{fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:zeichne 2.2s cubic-bezier(.6,0,.3,1) forwards}
-.netz .l2{animation-delay:.5s}.netz .l3{animation-delay:1s}
-.netz .h{fill:#fff;stroke:var(--tinte);stroke-width:4;transform-box:fill-box;transform-origin:center;transform:scale(0);animation:setze .35s cubic-bezier(.3,1.6,.5,1) forwards}
-.netz .u{stroke-width:5}
-.netz .fahrt{fill:var(--tinte)}
+.netz .l{fill:none;stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1}
+.netz .h{fill:#fff;stroke:var(--tinte);stroke-width:4}
+.netz .name{font:600 14px var(--text);fill:var(--tinte)}
+.netz .bt{font:600 11px var(--text);fill:#fff}
+.netz .kasten{fill:#fff;stroke:var(--spur)}
+.netz .h7{opacity:0}
 .raster{fill:#c3cad1}
-@keyframes zeichne{to{stroke-dashoffset:0}}
-@keyframes setze{to{transform:scale(1)}}
 
 /* Hauptstrecke mit Haltestellen */
 .strecke{position:relative;max-width:1000px;margin:0 auto;--pl:clamp(56px,8vw,88px);--sl:clamp(26px,4vw,44px);padding:32px clamp(16px,4vw,48px) 20px var(--pl)}
@@ -110,8 +109,7 @@ img,svg{max-width:100%}
 }
 @media (prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-  .netz .l,.demo .l{stroke-dashoffset:0}
-  .netz .h{transform:scale(1)}
+  .demo .l{stroke-dashoffset:0}
   .demo .b{opacity:1}
 }
 
@@ -123,7 +121,6 @@ img,svg{max-width:100%}
 .funktionen .ic{flex:none;margin-top:3px;color:var(--blau)}
 img.laedt{min-height:200px;background:linear-gradient(90deg,#e6e6e6,#fafafa,#e6e6e6);background-size:200% 100%;animation:welle 3s linear infinite}
 @keyframes welle{from{background-position:200% 0}to{background-position:-200% 0}}
-.netz .fahrt{opacity:0;animation:da 0s 2.6s forwards}@keyframes da{to{opacity:1}}
 
 /* Bewegung nach Fluent-Motion-Tokens */
 :root{--dauer-schnell:150ms;--dauer:200ms;--dauer-sanft:250ms;--brems:cubic-bezier(0,0,0,1);--beschl:cubic-bezier(1,0,1,1);--weich:cubic-bezier(.33,0,.67,1)}
@@ -149,3 +146,24 @@ img.laedt{min-height:200px;background:linear-gradient(90deg,#e6e6e6,#fafafa,#e6e
 .hinweis button{cursor:pointer}
 .weiter{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 .aktionen .pause{margin:0;align-items:center}
+/* Editor-Ablauf im Kopfbereich; ohne Animation steht der fertige Plan da */
+.netz .h1{animation:h1 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h1{0%,2%{opacity:0}6%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .h2{animation:h2 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h2{0%,4%{opacity:0}8%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .h3{animation:h3 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h3{0%,6%{opacity:0}10%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .h4{animation:h4 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h4{0%,8%{opacity:0}12%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .h5{animation:h5 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h5{0%,10%{opacity:0}14%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .h6{animation:h6 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes h6{0%,12%{opacity:0}16%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .l1{animation:l1 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes l1{0%,18%{stroke-dashoffset:1;opacity:1}32%,93%{stroke-dashoffset:0;opacity:1}98%,100%{stroke-dashoffset:1;opacity:1}}
+.netz .l2{animation:l2 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes l2{0%,34%{stroke-dashoffset:1;opacity:1}50%,93%{stroke-dashoffset:0;opacity:1}98%,100%{stroke-dashoffset:1;opacity:1}}
+.netz .l3{animation:l3 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes l3{0%,44%{stroke-dashoffset:1;opacity:1}56%,93%{stroke-dashoffset:0;opacity:1}98%,100%{stroke-dashoffset:1;opacity:1}}
+.netz .um{animation:um 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes um{0%,52%{opacity:0}56%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .na{animation:na 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes na{0%,60%{opacity:0}64%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .bd{animation:bd 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes bd{0%,64%{opacity:0}68%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .lg{animation:lg 14s cubic-bezier(.33,0,.67,1) infinite}@keyframes lg{0%,70%{opacity:0}74%,93%{opacity:1}98%,100%{opacity:0}}
+.netz .t1{opacity:0;animation:t1 14s linear infinite}@keyframes t1{0%,0%{opacity:0}2%,17%{opacity:1}19%,100%{opacity:0}}
+.netz .t2{opacity:0;animation:t2 14s linear infinite}@keyframes t2{0%,17%{opacity:0}19%,33%{opacity:1}35%,100%{opacity:0}}
+.netz .t3{opacity:0;animation:t3 14s linear infinite}@keyframes t3{0%,33%{opacity:0}35%,58%{opacity:1}60%,100%{opacity:0}}
+.netz .t4{opacity:0;animation:t4 14s linear infinite}@keyframes t4{0%,58%{opacity:0}60%,77%{opacity:1}79%,100%{opacity:0}}
+.netz .t5{opacity:1;animation:t5 14s linear infinite}@keyframes t5{0%,77%{opacity:0}79%,96%{opacity:1}98%,100%{opacity:0}}
+.netz .h7{animation:h7 14s linear infinite}@keyframes h7{0%,14%{opacity:0}17%,52%{opacity:1}55%,100%{opacity:0}}
+.steht .netz *,.steht .demo *{animation-play-state:paused!important}
