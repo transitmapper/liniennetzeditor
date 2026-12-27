@@ -16,7 +16,7 @@
     var texte=h.children,i=0,steht=false;
     function titel(){knopf.setAttribute("aria-label",knopf.dataset[steht?"aus":"an"]);knopf.classList.toggle("steht",steht)}
     knopf.hidden=false;titel();
-    knopf.addEventListener("click",function(){steht=!steht;titel()});
+    knopf.addEventListener("click",function(){steht=!steht;titel();document.body.classList.toggle("steht",steht)});
     setInterval(function(){
       if(steht||h.matches(":hover")||document.hidden)return;
       texte[i].classList.remove("an");texte[i].setAttribute("aria-hidden","true");
