@@ -172,5 +172,26 @@
         "en": "“On this page” redesigned as a line diagram"
       }
     ]
+  },
+  {
+    "version": "1.3.4",
+    "date": "2026-12-28",
+    "changes": [
+      {
+        "type": "behoben",
+        "de": "Gestrichelte Stichstrecken bleiben bei Hin- und Rückweg gestrichelt, die Einmündungen werden sauber gerundet",
+        "en": "Dashed spur lines stay dashed on the way out and back, with cleanly rounded junctions"
+      },
+      {
+        "type": "behoben",
+        "de": "Verbindung aufgesplitteter Haltestellen lässt sich an die kurze Seite der Kapsel setzen",
+        "en": "The connector of split stops can be attached to the short side of the capsule"
+      },
+      {
+        "type": "behoben",
+        "de": "Ebene je Ast einstellbar",
+        "en": "Layer can be set per branch"
+      }
+    ]
   }
 ]
