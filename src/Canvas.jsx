@@ -27,6 +27,8 @@ export default function Canvas(){
     const eg=T.closest("[data-e]");
     if(eg&&!(eg.dataset.m&&sel&&posOf(sel))){set({pop:{k:eg.dataset.e,x:e.clientX,y:e.clientY}});return}
     set({pop:null});
+    const bd=T.closest("[data-b]");
+    if(bd){const [s,l]=bd.dataset.b.split(":");d.current={badge:{s,l},p0:xy(e),c0:{x:+bd.dataset.cx,y:+bd.dataset.cy},first:true};return}
     const h=T.closest("[data-h]");
     if(h){const [k,i,j]=h.dataset.h.split(":");
       if(k==="p"&&e.altKey){edit(D=>{obj(i).pts.splice(+j,1)});return}
@@ -36,6 +38,8 @@ export default function Canvas(){
     if(g){set({sel:g.dataset.s,selX:null,tab:"net"});d.current={id:g.dataset.s,first:true};return}
     if(sel){edit(D=>{const p=posOf(sel);if(p){p.x=c.x;p.y=c.y}});set({sel:null})}};
   const move=e=>{if(selMove(e))return;const x=d.current;if(!x)return;const c=cell(e);
+    if(x.badge){const p=xy(e),dx=p.x-x.p0.x,dy=p.y-x.p0.y;if(x.first){if(Math.hypot(dx,dy)<3)return;edit(()=>{});x.first=false}
+      edit(D=>{const s=D.stops.find(q=>q.id===x.badge.s),r=s.x!=null?s:(s.alt||[]).find(a=>a.x!=null);(s.bpos=s.bpos||{})[x.badge.l]={x:Math.round(x.c0.x+dx-r.x*G),y:Math.round(x.c0.y+dy-r.y*G)}},false);return}
     if(x.h){const {k,i,j}=x.h;if(x.first){edit(()=>{});x.first=false}
       edit(D=>{if(k==="p"){const b=obj(i);b.pts[+j]=s45c(b,c,+j)}else if(k==="i"){const m=D.imgs.find(q=>q.id===i);if(j==="0"){m.x=c.x;m.y=c.y}else{const w=Math.max(1,c.x-m.x);m.w=w;m.h=m.free?Math.max(1,c.y-m.y):Math.max(1,Math.round(w*(m.ar||m.h/m.w)))}}else if(k==="t"){const t=D.texts.find(q=>q.id===i);t.x=c.x;t.y=c.y}else{const a=D.anns.find(q=>q.id===i);if(j==="1"){a.tx=c.x;a.ty=c.y}else{a.x=c.x;a.y=c.y}}},false);return}
     const p=posOf(x.id);if(p&&(p.x!==c.x||p.y!==c.y)){if(x.first){edit(()=>{});x.first=false}edit(D=>{const q=posOf(x.id);q.x=c.x;q.y=c.y},false)}};

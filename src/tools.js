@@ -32,10 +32,15 @@ export function csvIn(S,txt){
 export function exportSel(S,ids){const ls=S.lines.filter(l=>ids.includes(l.id)),u=new Set(ls.flatMap(l=>l.sections.flat().map(sidOf)));
   dl(t("auswahl.json"),"application/json",JSON.stringify({fragment:1,cats:S.design.cats,lines:ls,stops:S.stops.filter(s=>u.has(s.id))},null,1))}
 export function importSel(S,f,dx=0,dy=0){const m={},mk=e=>joinLocs(m[sidOf(e)]||sidOf(e),locsOf(e));migrate(f);
-  f.stops.forEach(s=>{const n=newId();m[s.id]=n;const c=JSON.parse(JSON.stringify(s));c.id=n;if(c.x!=null){c.x+=dx;c.y+=dy}(c.alt||[]).forEach(a=>{if(a.x!=null){a.x+=dx;a.y+=dy}});S.stops.push(c)});
+  /* Linien bekommen neue IDs: vorab festlegen, damit die Badges an den Haltestellen darauf zeigen.
+     Badges fremder Linien bleiben nur, wenn es die Linie im Zielplan schon gibt. */
+  const lm=Object.fromEntries(f.lines.map(l=>[l.id,newId()])),lid=i=>lm[i]||(S.lines.some(l=>l.id===i)?i:null);
+  f.stops.forEach(s=>{const n=newId();m[s.id]=n;const c=JSON.parse(JSON.stringify(s));c.id=n;
+    if(c.badges)c.badges=c.badges.map(lid).filter(Boolean);
+    if(c.bpos)c.bpos=Object.fromEntries(Object.entries(c.bpos).flatMap(([k,v])=>lid(k)?[[lid(k),v]]:[]));if(c.x!=null){c.x+=dx;c.y+=dy}(c.alt||[]).forEach(a=>{if(a.x!=null){a.x+=dx;a.y+=dy}});S.stops.push(c)});
   const mapK=o=>o&&Object.fromEntries(Object.entries(o).map(([k,v])=>[mk(k),v]));
   f.cats.forEach(c=>{if(!S.design.cats.some(x=>x.id===c.id))S.design.cats.push(c)});
-  f.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l));c.id=newId();c.sections=c.sections.map(s=>s.map(mk));["dir","pass","temp","via","bo"].forEach(k=>{if(c[k])c[k]=mapK(c[k])});delete c.follow;S.lines.push(c)})}
+  f.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l));c.id=lm[l.id];c.sections=c.sections.map(s=>s.map(mk));["dir","pass","temp","via","bo"].forEach(k=>{if(c[k])c[k]=mapK(c[k])});delete c.follow;S.lines.push(c)})}
 
 export function exportMsel(S,m){const set=new Set(m.s.map(i=>i.split("#")[0])),ls=[];
   S.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l)),keep=[];c.sections.forEach((s,i)=>{const f=s.filter(x=>set.has(sidOf(x)));if(f.length>1)keep.push([f,(l.cats||[])[i]||S.design.cats[0].id,(l.zs||{})[i]])});

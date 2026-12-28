@@ -225,5 +225,6 @@ export default {
   "Linienaufbau":"Line structure","Voll":"Solid","Hohl":"Hollow","Konturiert":"Edged","Mittellinie":"Centre line","Zweifarbig":"Two-colour","Blass":"Pale","Zweite Farbe":"Second colour",
   "Ebene dieses Abschnitts (leer = wie Linie)":"Layer of this section (empty = same as line)",
   "Verbindung ansetzen (Standort {n})":"Attach connector (location {n})","Mitte (Standard)":"Centre (default)",
-  "Kurze Seite links":"Short side, left","Kurze Seite rechts":"Short side, right","Kurze Seite oben":"Short side, top","Kurze Seite unten":"Short side, bottom"
+  "Kurze Seite links":"Short side, left","Kurze Seite rechts":"Short side, right","Position automatisch":"Automatic position","Hinzugefügte Badges lassen sich im Plan mit der Maus verschieben.":"Added badges can be dragged with the mouse in the plan.",
+  "Kurze Seite oben":"Short side, top","Kurze Seite unten":"Short side, bottom"
 };

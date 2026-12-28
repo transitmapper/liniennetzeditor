@@ -446,7 +446,8 @@ function stopSvg(n,ui,lab){
   if(lab){
     const t0=S.design.tpl[lab.ends.length?"end":"stop"], tp={...t0,b:(t0.b||s.bold)?1:0};
     const d=DIRS[s.label||"E"], L=Math.hypot(d[0],d[1]), dd={x:d[0]/L,y:d[1]/L}, ew=d[1]===0&&d[0]!==0, ax=d[0]>0?"start":d[0]<0?"end":"middle";
-    const el=sortLines([...lab.ends,...(s.badges||[]).map(line).filter(l=>l&&!lab.ends.includes(l))]), fs=TP("badge").size, bh=fs+7, bw=l=>Math.max(bh*1.4,l.name.length*fs*.62+10), per=S.bpr||6, rows=[];
+    const all=sortLines([...lab.ends,...(s.badges||[]).map(line).filter(l=>l&&!lab.ends.includes(l))]), fs=TP("badge").size, bh=fs+7, bw=l=>Math.max(bh*1.4,l.name.length*fs*.62+10), per=S.bpr||6, rows=[];
+    const free=l=>!!(b0.alt||[]).length&&!lab.ends.includes(l), moved=l=>free(l)&&(b0.bpos||{})[l.id], el=all.filter(l=>!moved(l));
     for(let i=0;i<el.length;i+=per) rows.push(el.slice(i,i+per));
     const bB=rows.length?rows.length*(bh+3)-3:0, nl=brk(s.name).length, nh=tp.size*1.2*nl;
     const base=box?Math.min((box.x1-box.x0)/2/(Math.abs(dd.x)||1e-6),(box.y1-box.y0)/2/(Math.abs(dd.y)||1e-6)):R+Math.abs(dd.x*a.x+dd.y*a.y)*half;
@@ -466,8 +467,12 @@ function stopSvg(n,ui,lab){
     rows.forEach((rw,ri)=>{
       const tot=rw.reduce((t,l)=>t+bw(l)+3,-3), y=by+ri*(bh+3);
       let bx=ax==="start"?tx:ax==="end"?tx-tot:tx-tot/2;
-      rw.forEach(l=>{const w=bw(l),oo=!!(l.bo||{})[n.sid];o+=(oo?`<rect x="${bx+1}" y="${y+1}" width="${w-2}" height="${bh-2}" rx="${l.shape==="rect"?1:(bh-2)/2}" fill="#fff" stroke="${l.color}" stroke-width="2"/>`:`<rect x="${bx}" y="${y}" width="${w}" height="${bh}" rx="${l.shape==="rect"?2:bh/2}" fill="${l.color}"/>`)+`<text x="${bx+w/2}" y="${y+bh/2}" text-anchor="middle" dominant-baseline="central" font-family="${ff(TP("badge").font)}" font-size="${fs}" font-weight="${TP("badge").b?700:400}" fill="${oo?l.color:ink(l.color)}">${esc(l.name)}</text>`;bx+=w+3});
+      rw.forEach(l=>{o+=badge(l,bx,y);bx+=bw(l)+3});
     });
+    /* von Hand verschobene Badges: Mittelpunkt relativ zum Hauptstandort */
+    all.filter(moved).forEach(l=>{const m=moved(l), ref=b0.x!=null?b0:n;o+=badge(l,ref.x*G+m.x-bw(l)/2,ref.y*G+m.y-bh/2)});
+    function badge(l,bx,y){const w=bw(l),oo=!!(l.bo||{})[n.sid],g=(oo?`<rect x="${bx+1}" y="${y+1}" width="${w-2}" height="${bh-2}" rx="${l.shape==="rect"?1:(bh-2)/2}" fill="#fff" stroke="${l.color}" stroke-width="2"/>`:`<rect x="${bx}" y="${y}" width="${w}" height="${bh}" rx="${l.shape==="rect"?2:bh/2}" fill="${l.color}"/>`)+`<text x="${bx+w/2}" y="${y+bh/2}" text-anchor="middle" dominant-baseline="central" font-family="${ff(TP("badge").font)}" font-size="${fs}" font-weight="${TP("badge").b?700:400}" fill="${oo?l.color:ink(l.color)}">${esc(l.name)}</text>`;
+      return ui&&free(l)?`<g data-b="${b0.id}:${l.id}" data-cx="${bx+w/2}" data-cy="${y+bh/2}" style="cursor:grab">${g}</g>`:g}
   }
   return `<g data-s="${n.id}" style="${ui?"cursor:move":""}">${o}</g>`;
 }
