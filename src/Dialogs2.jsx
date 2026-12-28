@@ -72,6 +72,7 @@ export function PlanDialog(){
       <Full><Ck v={S.areasBack} on={v=>u("areasBack",v)} t={t("Alle Flächen in den Hintergrund (hinter alle anderen Zeichenobjekte)")}/></Full>
     </Sec></Shell>;
 }
+const caOpts=()=>[["",t("Mitte (Standard)")],["W",t("Kurze Seite links")],["E",t("Kurze Seite rechts")],["N",t("Kurze Seite oben")],["S",t("Kurze Seite unten")]];
 export function StopDialog(){
   const {S,sel,dlg,edit}=useStore(),set=useStore.setState,[nn,setNn]=useState("");
   const id=sel&&sel.split("#")[0],s=S.stops.find(x=>x.id===id),srt=[...S.stops].sort((a,b)=>a.name.localeCompare(b.name,locale())),up=(f,v)=>edit(D=>{D.stops.find(x=>x.id===id)[f]=v},false);
@@ -84,7 +85,8 @@ export function StopDialog(){
         <R><Tx l={t("Anmerkung (Fußnote)")} v={s.fn||""} on={v=>up("fn",v)}/></R>
         <BadgeEditor id={id}/>
         <R><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);(q.alt=q.alt||[]).push({x:null,y:null});set({sel:id+"#"+q.alt.length})})}}>{t("Standort aufsplitten")}</Button></R>
-        {(s.alt||[]).map((a,k)=>{const ua=(f,v)=>edit(D=>{const q=D.stops.find(x=>x.id===id).alt[k];if(v===""||v===undefined)delete q[f];else q[f]=v},false);return <R key={k}><span>{t("Standort {n}",{n:k+2})}{a.x==null?" "+t("(nicht gesetzt)"):""}</span><Button onClick={()=>set({sel:id+"#"+(k+1)})}>{t("Setzen")}</Button><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);q.alt.splice(k,1);D.lines.forEach(l=>remapLoc(l,id,n=>n===k+1?0:n>k+1?n-1:n))});set({sel:id})}}>{t("Löschen")}</Button><Ta l={t("Eigener Name (leer = wie Haltestelle)")} v={a.name||""} on={v=>ua("name",v)}/>{!!a.name&&<><Sl l={t("Beschriftung")} v={a.label||s.label||"E"} on={v=>ua("label",v)} o={Object.keys(DIRS).map(q=>[q,q])}/><Tx l={t("Textabstand (Linien)")} t="number" w={90} v={a.ld??s.ld??0} on={v=>ua("ld",v)}/></>}</R>})}</>}
+        {!!(s.alt||[]).length&&<R><Sl l={t("Verbindung ansetzen (Standort {n})",{n:1})} v={s.ca||""} on={v=>up("ca",v||undefined)} o={caOpts()}/></R>}
+        {(s.alt||[]).map((a,k)=>{const ua=(f,v)=>edit(D=>{const q=D.stops.find(x=>x.id===id).alt[k];if(v===""||v===undefined)delete q[f];else q[f]=v},false);return <R key={k}><span>{t("Standort {n}",{n:k+2})}{a.x==null?" "+t("(nicht gesetzt)"):""}</span><Button onClick={()=>set({sel:id+"#"+(k+1)})}>{t("Setzen")}</Button><Button onClick={()=>{edit(D=>{const q=D.stops.find(x=>x.id===id);q.alt.splice(k,1);D.lines.forEach(l=>remapLoc(l,id,n=>n===k+1?0:n>k+1?n-1:n))});set({sel:id})}}>{t("Löschen")}</Button><Sl l={t("Verbindung ansetzen (Standort {n})",{n:k+2})} v={a.ca||""} on={v=>ua("ca",v)} o={caOpts()}/><Ta l={t("Eigener Name (leer = wie Haltestelle)")} v={a.name||""} on={v=>ua("name",v)}/>{!!a.name&&<><Sl l={t("Beschriftung")} v={a.label||s.label||"E"} on={v=>ua("label",v)} o={Object.keys(DIRS).map(q=>[q,q])}/><Tx l={t("Textabstand (Linien)")} t="number" w={90} v={a.ld??s.ld??0} on={v=>ua("ld",v)}/></>}</R>})}</>}
       <R><Button onClick={()=>{edit(D=>{D.stops=D.stops.filter(x=>x.id!==id);D.lines.forEach(l=>{l.sections=l.sections.map(c=>c.filter(i=>sidOf(i)!==id))})});set({sel:null})}}>{t("Haltestelle löschen")}</Button></R></>}</Shell>;
 }
 export function DesignDialog(){

@@ -118,6 +118,74 @@ function pathD(V,closed){
   return d+"Z";
 }
 
+/* ---------- Gestrichelte Strecken nur einmal zeichnen ----------
+   Hin- und Rückweg (Stichstrecke) liegen übereinander, ihre Striche sind aber gegeneinander verschoben und füllen
+   die Lücken. Deshalb werden gestrichelte Pfade in Geraden und Bögen zerlegt und bereits Gezeichnetes derselben
+   Linie ausgelassen. Die Bögen zu beiden Seiten bleiben erhalten, ihre Striche laufen ab dem Berührpunkt phasengleich. */
+function pieces(V,closed){
+  const out=[]; let pen;
+  const lineTo=p=>{const len=Math.hypot(p.x-pen.x,p.y-pen.y);if(len>.01)out.push({a:pen,b:p,len});pen=p};
+  const corner=(a,v,b)=>{
+    const l1=Math.hypot(v.x-a.x,v.y-a.y), l2=Math.hypot(b.x-v.x,b.y-v.y);
+    if(!v.r||l1<.5||l2<.5) return lineTo(v);
+    const u1={x:(v.x-a.x)/l1,y:(v.y-a.y)/l1}, u2={x:(b.x-v.x)/l2,y:(b.y-v.y)/l2};
+    const th=Math.acos(Math.max(-1,Math.min(1,u1.x*u2.x+u1.y*u2.y)));
+    if(th<.01||th>3.1) return lineTo(v);
+    const k=Math.tan(th/2), t=Math.min(v.r*k,l1/2,l2/2), r=t/k, sw=(u1.x*u2.y-u1.y*u2.x)>0?1:0;
+    lineTo({x:v.x-u1.x*t,y:v.y-u1.y*t});
+    const b2={x:v.x+u2.x*t,y:v.y+u2.y*t}; out.push({a:pen,b:b2,r,sw,len:r*th}); pen=b2;
+  };
+  const n=V.length;
+  if(!closed){pen=V[0];for(let i=1;i<n-1;i++)corner(V[i-1],V[i],V[i+1]);lineTo(V[n-1])}
+  else{pen={x:(V[0].x+V[1].x)/2,y:(V[0].y+V[1].y)/2};for(let k=1;k<=n;k++)corner(V[k-1],V[k%n],V[(k+1)%n])}
+  let s=0; out.forEach(p=>{p.s=s;s+=p.len});
+  return out;
+}
+const near=(p,q)=>Math.hypot(p.x-q.x,p.y-q.y)<.6;
+const lerp=(p,f)=>({x:p.a.x+(p.b.x-p.a.x)*f,y:p.a.y+(p.b.y-p.a.y)*f});
+/* Liefert die noch nicht abgedeckten Läufe eines Pfads als {d,off} und ergänzt die Abdeckung */
+function uncovered(P,cover,solid){
+  const runs=[], joins=[]; let run=null;
+  /* Punkt liegt mitten auf einer durchgezogenen Geraden derselben Linie (Einmündung in die Hauptstrecke) */
+  const onSolid=q=>solid.some(c=>{if(c.r)return false;const ux=(c.b.x-c.a.x)/c.len,uy=(c.b.y-c.a.y)/c.len,t=(q.x-c.a.x)*ux+(q.y-c.a.y)*uy;return t>1&&t<c.len-1&&Math.abs((q.x-c.a.x)*uy-(q.y-c.a.y)*ux)<.6});
+  const emit=(q,startCov,endCov)=>{
+    if(!run||!near(run.q[run.q.length-1].b,q.a)){run={q:[],head:startCov,tail:null};runs.push(run)}
+    run.q.push(q); run.tail=endCov;
+  };
+  P.forEach(p=>{
+    if(p.r){ // Bogen: nur auslassen, wenn derselbe schon gezeichnet ist
+      const c=cover.find(c=>c.r&&Math.abs(c.r-p.r)<.6&&((near(c.a,p.a)&&near(c.b,p.b)&&c.sw===p.sw)||(near(c.a,p.b)&&near(c.b,p.a)&&c.sw!==p.sw)));
+      if(!c){
+        if(onSolid(p.a)||onSolid(p.b)){joins.push({d:`M${p.a.x} ${p.a.y}A${p.r} ${p.r} 0 0 ${p.sw} ${p.b.x} ${p.b.y}`,join:1});run=null}
+        else emit(p,null,null);
+        cover.push(p)}
+      return;
+    }
+    const ux=(p.b.x-p.a.x)/p.len, uy=(p.b.y-p.a.y)/p.len, iv=[];
+    cover.forEach(c=>{
+      if(c.r) return;
+      const pr=q=>({t:(q.x-p.a.x)*ux+(q.y-p.a.y)*uy,h:Math.abs((q.x-p.a.x)*uy-(q.y-p.a.y)*ux)});
+      const A=pr(c.a), B=pr(c.b); if(A.h>.6||B.h>.6) return;
+      const t0=Math.max(0,Math.min(A.t,B.t)), t1=Math.min(p.len,Math.max(A.t,B.t)); if(t1-t0<.3) return;
+      const dir=B.t>A.t?1:-1, at=t=>({s:c.s+(t-A.t)*dir,dir}); // Strichphase der Abdeckung an der Stelle t
+      iv.push({t0,t1,at});
+    });
+    iv.sort((a,b)=>a.t0-b.t0);
+    let t=0, before=null;
+    const gap=(t1,after)=>{if(t1-t>.3){const q={a:lerp(p,t/p.len),b:lerp(p,t1/p.len),len:t1-t,s:p.s+t};emit(q,before,after);cover.push(q)}};
+    iv.forEach(v=>{if(v.t0>t)gap(v.t0,v.at(v.t0));if(v.t1>t){t=v.t1;before=v.at(v.t1)}});
+    gap(p.len,null);
+  });
+  return joins.concat(runs.map(({q,head,tail})=>{
+    const len=q.reduce((n,x)=>n+x.len,0);
+    let off=q[0].s;
+    if(head) off=head.dir*head.s; // Lauf beginnt an bereits Gezeichnetem (dir: gleiche/gespiegelte Richtung)
+    else if(tail) off=tail.dir*tail.s-len; // Lauf endet dort
+    const d=`M${q[0].a.x} ${q[0].a.y}`+q.map(x=>x.r?`A${x.r} ${x.r} 0 0 ${x.sw} ${x.b.x} ${x.b.y}`:`L${x.b.x} ${x.b.y}`).join("");
+    return{d,off:((off%506)+506)%506}; // 506 = gemeinsames Vielfaches aller Strichperioden (23, 11, 46)
+  }));
+}
+
 /* Berechnet alle Linienpfade mit Spurversatz und sammelt die Daten für die Haltestellensymbole */
 let BC={k:"",B:null};
 function build(ui){ // Ergebnis zwischenspeichern, solange sich Haltestellen, Linien und Kantenwahl nicht ändern
@@ -296,7 +364,16 @@ function build0(ui){
   secs.forEach(sec=>sec.V.forEach(p=>{if(p.ck)mx[p.ck]=Math.max(mx[p.ck]===undefined?-1e9:mx[p.ck],p.inn)}));
   secs.forEach(sec=>{
     sec.V.forEach(p=>{if(p.ck)p.r=Math.max(3,p.rin+mx[p.ck]-p.inn)});
-    if(sec.V.length>1) paths.push({d:pathD(sec.V,sec.cy&&sec.V.length>2),color:sec.l.color,w:sec.w,dash:sec.cat.dash,style:sec.cat.style,c2:sec.cat.c2,lid:sec.l.id});
+  });
+  /* Pfade je Abschnitt; Ebene je Abschnitt (line.zs), sonst Ebene der Linie */
+  const meta=sec=>({color:sec.l.color,w:sec.w,dash:sec.cat.dash,style:sec.cat.style,c2:sec.cat.c2,lid:sec.l.id,z:(sec.l.zs||{})[sec.si]??sec.l.z??0});
+  const cover={}, solid={}, hasDash=new Set(secs.filter(s=>s.cat.dash).map(s=>s.l.id)), vis=secs.filter(s=>s.V.length>1);
+  /* Durchgezogene Abschnitte zuerst erfassen: über ihnen wird nichts Gestricheltes derselben Linie gezeichnet */
+  vis.forEach(sec=>{if(!sec.cat.dash&&hasDash.has(sec.l.id)){const P=pieces(sec.V,sec.cy&&sec.V.length>2);(cover[sec.l.id]=cover[sec.l.id]||[]).push(...P);(solid[sec.l.id]=solid[sec.l.id]||[]).push(...P)}});
+  vis.forEach(sec=>{
+    const cl=sec.cy&&sec.V.length>2;
+    if(!sec.cat.dash){paths.push({d:pathD(sec.V,cl),...meta(sec)});return}
+    uncovered(pieces(sec.V,cl),cover[sec.l.id]=cover[sec.l.id]||[],solid[sec.l.id]||[]).forEach(r=>paths.push({...meta(sec),...r}));
   });
   return{paths,I,ends,endN,lanes,est,use,off,asts,astOf,hl,sl,hits:Object.fromEntries(Object.entries(hits).map(([k,h])=>[k,{...h,m:h.diag||(lanes[k]||[]).length>1?0:1}])),used,hid:S.lines.some(l=>l.hidden),pass:passN,thru:new Set([...passN].filter(i=>!I[i]))};
 }
@@ -306,9 +383,9 @@ function build0(ui){
 const mix=(a,b,p)=>"#"+[1,3,5].map(i=>Math.round(parseInt(a.substr(i,2),16)*(1-p)+parseInt(b.substr(i,2),16)*p).toString(16).padStart(2,"0")).join("");
 const full=c=>c.length===4?"#"+[...c.slice(1)].map(x=>x+x).join(""):c;
 const lum=c=>{const n=parseInt(c.slice(1),16);return ((n>>16)*299+(n>>8&255)*587+(n&255)*114)/1000};
-function strokes(d,{color,w,style,c2,dash},da){
+function strokes(d,{color,w,style,c2,dash,off:o0=0},da){
   const col=full(color), cap=dash==="dash"?"butt":"round";
-  const P=(c,wd,arr=da,cp=cap,off=0)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round" stroke-linecap="${cp}"${arr?` stroke-dasharray="${arr}"`:""}${off?` stroke-dashoffset="${off}"`:""}/>`;
+  const P=(c,wd,arr=da,cp=cap,off=0)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${wd}" stroke-linejoin="round" stroke-linecap="${cp}"${arr?` stroke-dasharray="${arr}"`:""}${off+o0?` stroke-dashoffset="${off+o0}"`:""}/>`;
   if(style==="hollow"){const e=Math.max(1,w*.25), [on,gap]=(da||"").split(" ").map(Number);
     return [P(col,w), dash==="dash"&&on>2*e?P("#fff",w-2*e,`${on-2*e} ${gap+2*e}`,cap,-e):P("#fff",w-2*e)]}
   if(style==="edged") return [P(mix(col,lum(col)<60?"#ffffff":"#000000",.45),w), P(col,w-2*Math.max(1,w*.2))];
@@ -393,6 +470,42 @@ function stopSvg(n,ui,lab){
     });
   }
   return `<g data-s="${n.id}" style="${ui?"cursor:move":""}">${o}</g>`;
+}
+/* Verbindung zwischen zwei Standorten. ca (je Standort): "" = Mitte, sonst N/E/S/W = kurze Seite der Kapsel in dieser Richtung */
+function connector(s,n0,n1){
+  const sp=SP(), Z=(({s:[5,0],m:[7,2],l:[10,5]})[sp.size]||[7,2])[1];
+  const caOf=n=>{const k=locOf(n.id);return(k?((s.alt||[])[k-1]||{}).ca:s.ca)||""};
+  const info2=n=>{
+    const q=info[n.id], c={x:n.x*G,y:n.y*G}, R=(q?q.mw/2+Z:7)+sp.bw;
+    if(!q) return{c,R,pill:false};
+    if(q.axes.size>1){const xs=q.pts.map(p=>p.x),ys=q.pts.map(p=>p.y);return{c,R,pill:true,box:{x0:Math.min(...xs),x1:Math.max(...xs),y0:Math.min(...ys),y1:Math.max(...ys)}}}
+    const a={x:-q.u.y,y:q.u.x}, t=q.pts.map(p=>(p.x-c.x)*a.x+(p.y-c.y)*a.y), t0=Math.min(...t), t1=Math.max(...t);
+    return{c,R,a,t0,t1,pill:t1-t0>1};
+  };
+  const E=[n0,n1].map(info2), ca=[caOf(n0),caOf(n1)];
+  if(!(E[0].pill&&ca[0])&&!(E[1].pill&&ca[1])) return null;
+  const ends=E.map((e,i)=>{
+    const key=(e.pill&&ca[i])||(!e.pill?ca[1-i]:"");
+    if(!key) return{p:e.c,s:e.c,o:null};
+    const v=DIRS[key], other=E[1-i].c;
+    let p=e.c, o={x:v[0],y:v[1]};
+    if(e.box){const b=e.box;p={x:v[0]<0?b.x0:v[0]>0?b.x1:(b.x0+b.x1)/2,y:v[1]<0?b.y0:v[1]>0?b.y1:(b.y0+b.y1)/2}}
+    else if(e.pill){
+      let d=e.a.x*v[0]+e.a.y*v[1];
+      if(Math.abs(d)<.01) d=e.a.x*(other.x-e.c.x)+e.a.y*(other.y-e.c.y); // Richtung quer zur Kapsel: Ende zum anderen Standort
+      const sg=d<0?-1:1, t=sg<0?e.t0:e.t1;
+      p={x:e.c.x+e.a.x*t,y:e.c.y+e.a.y*t}; o={x:e.a.x*sg,y:e.a.y*sg};
+    }
+    const L=e.R+7;
+    return{p,o,s:{x:p.x+o.x*L,y:p.y+o.y*L}};
+  });
+  const [A,B]=ends;
+  if(A.o&&B.o&&A.o.x*B.o.x+A.o.y*B.o.y>.99){ // gleiche Seite: beide auf dieselbe Höhe, Klammerform
+    const h=Math.max(A.s.x*A.o.x+A.s.y*A.o.y,B.s.x*A.o.x+B.s.y*A.o.y);
+    ends.forEach(e=>{const d=h-(e.s.x*A.o.x+e.s.y*A.o.y);e.s={x:e.s.x+A.o.x*d,y:e.s.y+A.o.y*d}});
+  }
+  const P=[A.p,...route(A.s,B.s),B.p].filter((p,i,a)=>!i||Math.hypot(p.x-a[i-1].x,p.y-a[i-1].y)>.5);
+  return pathD(P.map((p,j)=>({x:p.x,y:p.y,r:j&&j<P.length-1?RAD/2:0})),false);
 }
 function routeTxt(l){
   if(l.route) return l.route;
@@ -516,21 +629,23 @@ function svgMarkup(ui){
   if(ui) out+=`<defs><pattern id="gd" x="-16" y="-16" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="16" cy="16" r="1.2" fill="#ccc"/></pattern></defs><rect x="-16" y="-16" width="${W+32}" height="${H+32}" fill="url(#gd)"/>`;
   out+=imgSvg(ui,0);out+=objSvg(ui);
   if(ui&&hl&&hl.l)B.paths.filter(p=>p.lid===hl.l).forEach(p=>out+=`<path d="${p.d}" fill="none" stroke="#ffc400" stroke-opacity=".55" stroke-width="${p.w+14}" stroke-linecap="round" stroke-linejoin="round"/>`);
-  const zl=id=>(line(id)||{}).z||0, PP=[...B.paths].sort((x,y)=>zl(x.lid)-zl(y.lid)); // Ebene je Linie (stabil: Standard = Reihenfolge der Linien)
-  const lay=p=>strokes(p.d,p,dashOf(p.dash));
-  const pth=(p,ol)=>{const dd=dashOf(p.dash);
+  const PP=[...B.paths].sort((x,y)=>x.z-y.z), same=p=>q=>q.lid===p.lid&&q.z===p.z; // Ebene je Linie bzw. Abschnitt (stabil: Standard = Reihenfolge der Linien)
+  const lay=p=>strokes(p.d,p,p.join?"":dashOf(p.dash)); // Einmündungsbogen: durchgezogen, gerade Enden
+  const pth=(p,ol)=>{const dd=p.join?"":dashOf(p.dash);
     if(!ol) return lay(p).join("");
-    return `<path d="${p.d}" fill="none" stroke="#fff" stroke-width="${p.w+4}" stroke-linejoin="round" stroke-linecap="${p.dash==="dash"?"butt":"round"}"${dd?` stroke-dasharray="${dd}"`:""}/>`};
+    return `<path d="${p.d}" fill="none" stroke="#fff" stroke-width="${p.w+4}" stroke-linejoin="round" stroke-linecap="${p.dash==="dash"?"butt":"round"}"${dd?` stroke-dasharray="${dd}"`:""}${p.off?` stroke-dashoffset="${p.off}"`:""}/>`};
   const merged=(own,ol)=>{const L=own.map(lay);let r=ol?own.map(q=>pth(q,1)).join(""):"";for(let i=0;i<2;i++)r+=L.map(x=>x[i]||"").join("");return r};
+  /* Linie mit Einmündung: erst alle Ränder, dann die Bögen samt Rand, zuletzt die Farbe der Strecken darüber */
+  const joined=p=>PP.some(q=>q.join&&same(p)(q)), junction=own=>{const R=own.filter(q=>!q.join),J=own.filter(q=>q.join);return R.map(q=>pth(q,1)).join("")+J.map(q=>pth(q,1)).join("")+merged(J.concat(R),0)};
   if(S.lineOutline){const split=id=>((line(id)||{}).sections||[]).flat().some(e=>locsOf(e).length>1)||PP.some(q=>q.lid===id&&q.style);
-    PP.forEach((p,i)=>{if(!split(p.lid)){out+=pth(p,1)+pth(p,0);return} if(PP.findIndex(q=>q.lid===p.lid)!==i)return; const own=PP.filter(q=>q.lid===p.lid);out+=merged(own,1)})} // jede Linie mit eigenem weißen Rahmen: oben liegende Linien trennen sich sichtbar von den unteren
-  else{PP.forEach(p=>{out+=pth(p,1)});PP.forEach((p,i)=>{if(!PP.some(q=>q.lid===p.lid&&q.style))out+=pth(p,0);else if(PP.findIndex(q=>q.lid===p.lid)===i)out+=merged(PP.filter(q=>q.lid===p.lid),0)})} // wie bisher: erst alle Umrandungen, dann alle Linien
+    PP.forEach((p,i)=>{if(joined(p)){if(PP.findIndex(same(p))===i)out+=junction(PP.filter(same(p)));return} if(!split(p.lid)){out+=pth(p,1)+pth(p,0);return} if(PP.findIndex(same(p))!==i)return; const own=PP.filter(same(p));out+=merged(own,1)})} // jede Linie mit eigenem weißen Rahmen: oben liegende Linien trennen sich sichtbar von den unteren
+  else{PP.forEach(p=>{out+=pth(p,1)});PP.forEach((p,i)=>{if(!PP.some(q=>q.lid===p.lid&&q.style))out+=pth(p,0);else if(PP.findIndex(same(p))===i)out+=merged(PP.filter(same(p)),0)})} // wie bisher: erst alle Umrandungen, dann alle Linien
   out+=eZig(B);out+=eBadges(B);const gw=Math.max(...S.design.cats.map(c=>c.w))+3;
   if(ui) B.hl.forEach(h=>out+=`<polyline data-e="${h.e}~${esc(h.a)}"${B.hits[h.e]&&B.hits[h.e].m?' data-m="1"':''} points="${h.p}" fill="none" stroke="transparent" stroke-width="${Math.max(14,h.w+8)}" stroke-linejoin="round" stroke-linecap="round" style="cursor:pointer"/>`);
   const sp=SP();
   S.stops.forEach(s=>{const ns=nodes(s).filter(n=>n.x!=null);
     for(let i=1;i<ns.length;i++){if(B.hits[ek(ns[i-1],ns[i])])continue; // Linie fährt direkt zwischen den Standorten
-      const r=route(ns[i-1],ns[i]).map((p,j,ar)=>({x:p.x*G,y:p.y*G,r:j&&j<ar.length-1?RAD:0}));out+=`<path d="${pathD(r,false)}" fill="none" stroke="${sp.cc}" stroke-width="${sp.cw}" stroke-linejoin="round"/>`}});
+      const r=route(ns[i-1],ns[i]).map((p,j,ar)=>({x:p.x*G,y:p.y*G,r:j&&j<ar.length-1?RAD:0}));out+=`<path d="${connector(s,ns[i-1],ns[i])||pathD(r,false)}" fill="none" stroke="${sp.cc}" stroke-width="${sp.cw}" stroke-linejoin="round"/>`}});
   let sg=""; NB=[];
   S.stops.forEach(s=>{const own=n=>{const a=n.id!==s.id&&(s.alt||[])[locOf(n.id)-1];return a&&a.name&&a.name.trim()?a:null};let main=false;nodes(s).filter(n=>n.x!=null&&!(ui&&B.hid&&!s.wp&&!B.used.has(s.id))&&(s.wp||!(B.thru.has(n.id)&&!B.I[n.id]))).forEach(n=>{
     if(s.wp){if(ui){const x=n.x*G,y=n.y*G;sg+=`<g data-s="${n.id}" style="cursor:move"><path d="M${x-7} ${y}L${x} ${y-7}L${x+7} ${y}L${x} ${y+7}Z" fill="#fff" stroke="${sel===n.id?"#0f6cbd":"#999"}" stroke-width="2"/></g>`}return}

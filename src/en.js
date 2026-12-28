@@ -222,5 +222,8 @@ export default {
   "Badges dieses Abschnitts entfernen":"Remove badges of this section","Badges auf diesen Abschnitt setzen":"Place badges on this section",
   "Badges des ganzen Astes entfernen":"Remove badges of the whole branch","Badges auf den ganzen Ast setzen":"Place badges on the whole branch",
   "Schräge verschieben (Richtung {a} / {b})":"Move diagonal (towards {a} / {b})","Schräge Richtung {a}":"Diagonal towards {a}",
-  "Linienaufbau":"Line structure","Voll":"Solid","Hohl":"Hollow","Konturiert":"Edged","Mittellinie":"Centre line","Zweifarbig":"Two-colour","Blass":"Pale","Zweite Farbe":"Second colour"
+  "Linienaufbau":"Line structure","Voll":"Solid","Hohl":"Hollow","Konturiert":"Edged","Mittellinie":"Centre line","Zweifarbig":"Two-colour","Blass":"Pale","Zweite Farbe":"Second colour",
+  "Ebene dieses Abschnitts (leer = wie Linie)":"Layer of this section (empty = same as line)",
+  "Verbindung ansetzen (Standort {n})":"Attach connector (location {n})","Mitte (Standard)":"Centre (default)",
+  "Kurze Seite links":"Short side, left","Kurze Seite rechts":"Short side, right","Kurze Seite oben":"Short side, top","Kurze Seite unten":"Short side, bottom"
 };

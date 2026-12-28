@@ -38,8 +38,8 @@ export function importSel(S,f,dx=0,dy=0){const m={},mk=e=>joinLocs(m[sidOf(e)]||
   f.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l));c.id=newId();c.sections=c.sections.map(s=>s.map(mk));["dir","pass","temp","via","bo"].forEach(k=>{if(c[k])c[k]=mapK(c[k])});delete c.follow;S.lines.push(c)})}
 
 export function exportMsel(S,m){const set=new Set(m.s.map(i=>i.split("#")[0])),ls=[];
-  S.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l)),keep=[];c.sections.forEach((s,i)=>{const f=s.filter(x=>set.has(sidOf(x)));if(f.length>1)keep.push([f,(l.cats||[])[i]||S.design.cats[0].id])});
-    if(!keep.length)return;c.sections=keep.map(k=>k[0]);c.cats=keep.map(k=>k[1]);delete c.follow;ls.push(c)});
+  S.lines.forEach(l=>{const c=JSON.parse(JSON.stringify(l)),keep=[];c.sections.forEach((s,i)=>{const f=s.filter(x=>set.has(sidOf(x)));if(f.length>1)keep.push([f,(l.cats||[])[i]||S.design.cats[0].id,(l.zs||{})[i]])});
+    if(!keep.length)return;c.sections=keep.map(k=>k[0]);c.cats=keep.map(k=>k[1]);c.zs=Object.fromEntries(keep.flatMap((k,i)=>k[2]==null?[]:[[i,k[2]]]));delete c.follow;ls.push(c)});
   dl(t("auswahl.json"),"application/json",JSON.stringify({fragment:1,cats:S.design.cats,lines:ls,stops:S.stops.filter(s=>set.has(s.id))},null,1))}
 const RK="liniennetz-recent";
 export const recents=()=>{try{return JSON.parse(localStorage[RK])||[]}catch{return[]}};
